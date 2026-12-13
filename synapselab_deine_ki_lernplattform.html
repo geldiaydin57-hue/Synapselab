@@ -1,0 +1,3021 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SynapseLab — Deine KI-Lernplattform</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Marked.js für Markdown im KI-Chat -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Chess.js für vollständige Schachregeln (Rochade, En Passant, Matt, Patt) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'float': 'float 5s ease-in-out infinite',
+                        'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-6px)' },
+                        },
+                        pulseGlow: {
+                            '0%, 100%': { opacity: '0.85', transform: 'scale(1)' },
+                            '50%': { opacity: '1', transform: 'scale(1.04)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #070b14;
+            color: #f1f5f9;
+            background-image: 
+                radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.16), transparent 38%),
+                radial-gradient(circle at 88% 15%, rgba(168, 85, 247, 0.12), transparent 36%),
+                radial-gradient(circle at 50% 90%, rgba(6, 182, 212, 0.12), transparent 42%);
+            min-height: 100vh;
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: rgba(30, 41, 59, 0.48);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-card:hover {
+            border-color: rgba(129, 140, 248, 0.38);
+            transform: translateY(-1px);
+        }
+
+        /* 3D Karteikarten Flip */
+        .perspective-1000 { perspective: 1000px; }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 { transform: rotateY(180deg); }
+
+        /* Voice Orb */
+        .voice-orb {
+            background: radial-gradient(circle at 30% 30%, #22d3ee, #6366f1 55%, #3b0764 100%);
+            box-shadow: 0 0 45px rgba(99, 102, 241, 0.45), inset 0 0 25px rgba(255, 255, 255, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.3s ease;
+        }
+        .voice-orb.listening {
+            animation: orbPulse 1.4s infinite ease-in-out;
+            box-shadow: 0 0 70px rgba(34, 211, 238, 0.75), inset 0 0 32px rgba(255, 255, 255, 0.55);
+        }
+        .voice-orb.speaking {
+            animation: orbSpeak 0.75s infinite alternate ease-in-out;
+            box-shadow: 0 0 80px rgba(168, 85, 247, 0.85), inset 0 0 36px rgba(255, 255, 255, 0.65);
+        }
+        @keyframes orbPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        @keyframes orbSpeak {
+            0% { transform: scale(0.97) rotate(-2deg); }
+            100% { transform: scale(1.11) rotate(2deg); }
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.3); }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.35); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.6); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Markdown im Chat */
+        .markdown-body p { margin-bottom: 0.65rem; }
+        .markdown-body p:last-child { margin-bottom: 0; }
+        .markdown-body ul { list-style-type: disc; padding-left: 1.4rem; margin-bottom: 0.65rem; }
+        .markdown-body ol { list-style-type: decimal; padding-left: 1.4rem; margin-bottom: 0.65rem; }
+        .markdown-body strong { color: #a5b4fc; font-weight: 600; }
+        .markdown-body code { background: rgba(15, 23, 42, 0.85); padding: 0.15rem 0.4rem; border-radius: 0.35rem; font-family: 'JetBrains Mono', monospace; font-size: 0.85em; color: #38bdf8; }
+
+        /* Schachbrett & Figuren Styling */
+        .chess-board-grid {
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            aspect-ratio: 1 / 1;
+            user-select: none;
+        }
+        .chess-square {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+        .chess-square.light { background-color: #cbd5e1; }
+        .chess-square.dark { background-color: #475569; }
+        .chess-square.selected { background-color: rgba(99, 102, 241, 0.78) !important; }
+        .chess-square.last-move { background-color: rgba(34, 211, 238, 0.42) !important; }
+        .chess-square.hint-sq { background-color: rgba(250, 204, 21, 0.65) !important; }
+        .chess-square.in-check { background-color: rgba(244, 63, 94, 0.75) !important; }
+        .chess-piece {
+            width: 82%;
+            height: 82%;
+            pointer-events: none;
+            filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+            transition: transform 0.12s ease;
+        }
+        .chess-square:hover .chess-piece { transform: scale(1.06); }
+        .legal-dot {
+            width: 28%;
+            height: 28%;
+            border-radius: 9999px;
+            background: rgba(15, 23, 42, 0.38);
+            pointer-events: none;
+        }
+        .legal-capture-ring {
+            position: absolute;
+            inset: 8%;
+            border-radius: 9999px;
+            border: 3px solid rgba(244, 63, 94, 0.75);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Toast Benachrichtigungen -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 1. AUTH GATE: ANMELDEN / ACCOUNT ERSTELLEN / ALS GAST BENUTZEN        -->
+    <!-- ===================================================================== -->
+    <div id="auth-gate" class="fixed inset-0 z-40 overflow-y-auto bg-[#070b14]/95 backdrop-blur-2xl flex items-center justify-center p-4">
+        <div class="max-w-lg w-full my-auto">
+            <!-- Kreatives Marken-Logo SynapseLab -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-indigo-500/20 via-purple-500/20 to-cyan-500/20 border border-indigo-400/30 shadow-2xl shadow-indigo-500/25 mb-4 animate-float">
+                    <!-- Custom Neural-Prism SVG Logo -->
+                    <svg viewBox="0 0 64 64" class="w-12 h-12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="synapseGrad1" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="50%" stop-color="#818cf8"/>
+                                <stop offset="100%" stop-color="#c084fc"/>
+                            </linearGradient>
+                            <linearGradient id="synapseGrad2" x1="16" y1="48" x2="48" y2="16" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#34d399"/>
+                                <stop offset="100%" stop-color="#38bdf8"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="url(#synapseGrad1)" stroke-width="2.5" fill="rgba(99,102,241,0.12)"/>
+                        <circle cx="32" cy="32" r="7" fill="url(#synapseGrad1)"/>
+                        <circle cx="32" cy="14" r="3.5" fill="#38bdf8"/>
+                        <circle cx="48" cy="23" r="3.5" fill="#a855f7"/>
+                        <circle cx="48" cy="41" r="3.5" fill="#34d399"/>
+                        <circle cx="32" cy="50" r="3.5" fill="#818cf8"/>
+                        <circle cx="16" cy="41" r="3.5" fill="#38bdf8"/>
+                        <circle cx="16" cy="23" r="3.5" fill="#c084fc"/>
+                        <path d="M32 14V25M48 23L38 28.5M48 41L38 35.5M32 50V39M16 41L26 35.5M16 23L26 28.5" stroke="url(#synapseGrad2)" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-[11px] font-mono uppercase tracking-wider mb-2">
+                    <span>Persönliches Lern-Studio</span>
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                    Synapse<span class="bg-gradient-to-r from-cyan-400 via-indigo-400 to-purple-400 bg-clip-text text-transparent">Lab</span>
+                </h1>
+                <p class="text-sm text-slate-400 mt-1.5">Dein intelligenter Lernraum – melde dich an, um deine Fächer, Noten & Streaks zu speichern.</p>
+            </div>
+
+            <!-- Auth Card -->
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-indigo-500/20">
+                
+                <!-- 3-Wege Auswahl-Leiste: Anmelden | Account erstellen | Als Gast -->
+                <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 mb-6">
+                    <button onclick="switchAuthMode('login')" id="auth-tab-login" class="auth-mode-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition bg-indigo-600 text-white shadow-md">
+                        Anmelden
+                    </button>
+                    <button onclick="switchAuthMode('register')" id="auth-tab-register" class="auth-mode-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white">
+                        Account erstellen
+                    </button>
+                    <button onclick="switchAuthMode('guest')" id="auth-tab-guest" class="auth-mode-btn py-2.5 px-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white">
+                        Als Gast
+                    </button>
+                </div>
+
+                <!-- MODUS A: ANMELDEN -->
+                <div id="auth-view-login" class="space-y-4">
+                    <!-- Schnellauswahl gespeicherter Accounts auf diesem Gerät -->
+                    <div id="saved-accounts-box" class="hidden">
+                        <label class="block text-[11px] font-medium text-slate-400 mb-2">Gespeicherte Accounts auf diesem Gerät:</label>
+                        <div id="saved-accounts-list" class="flex flex-wrap gap-2 mb-3"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Benutzername</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                            <input type="text" id="login-username" placeholder="z.B. max_lernen" 
+                                class="w-full bg-slate-950/90 border border-slate-700/90 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
+                                onkeydown="if(event.key==='Enter') handleLogin()">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Passwort</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3.5 top-3"></i>
+                            <input type="password" id="login-password" placeholder="••••••••" 
+                                class="w-full bg-slate-950/90 border border-slate-700/90 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
+                                onkeydown="if(event.key==='Enter') handleLogin()">
+                        </div>
+                    </div>
+
+                    <p id="login-error" class="text-xs text-rose-400 hidden"></p>
+
+                    <button onclick="handleLogin()" class="w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 via-purple-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Anmelden & Lernstand laden</span>
+                    </button>
+                </div>
+
+                <!-- MODUS B: ACCOUNT ERSTELLEN -->
+                <div id="auth-view-register" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1.5">Wähle deinen Avatar</label>
+                        <div class="grid grid-cols-6 gap-2" id="avatar-picker">
+                            <!-- Wird per JS befüllt -->
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Anzeigename</label>
+                            <input type="text" id="reg-displayname" placeholder="Dein Vorname" 
+                                class="w-full bg-slate-950/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-300 mb-1">Benutzername</label>
+                            <input type="text" id="reg-username" placeholder="z.B. alex24" 
+                                class="w-full bg-slate-950/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-300 mb-1">Passwort festlegen</label>
+                        <input type="password" id="reg-password" placeholder="Mindestens 4 Zeichen" 
+                            class="w-full bg-slate-950/90 border border-slate-700/90 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"
+                            onkeydown="if(event.key==='Enter') handleRegister()">
+                    </div>
+
+                    <p id="register-error" class="text-xs text-rose-400 hidden"></p>
+
+                    <button onclick="handleRegister()" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-lg shadow-cyan-500/25 transition flex items-center justify-center gap-2">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span>Eigenen Account erstellen</span>
+                    </button>
+                </div>
+
+                <!-- MODUS C: ALS GAST BENUTZEN -->
+                <div id="auth-view-guest" class="space-y-4 hidden text-center py-2">
+                    <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
+                        <i data-lucide="sparkles" class="w-7 h-7"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white text-base">Direkt starten ohne Account</h3>
+                        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+                            Im Gast-Modus kannst du alle Funktionen sofort ausprobieren. Dein Fortschritt gilt nur für diese Sitzung – du kannst ihn aber jederzeit oben rechts in einen Account umwandeln.
+                        </p>
+                    </div>
+                    <button onclick="enterGuestMode()" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold text-sm transition flex items-center justify-center gap-2">
+                        <i data-lucide="arrow-right" class="w-4 h-4 text-amber-400"></i>
+                        <span>Als Gast fortfahren</span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- 2. HAUPT-APP (NACH LOGIN / GAST-START SICHTBAR)                       -->
+    <!-- ===================================================================== -->
+    <div id="main-app" class="hidden max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col min-h-screen">
+        
+        <!-- Header & Navigation -->
+        <header class="glass-panel rounded-2xl p-3 sm:px-5 sm:py-3.5 mb-5 flex flex-col xl:flex-row items-center justify-between gap-4 shadow-xl">
+            
+            <!-- Links: SynapseLab Logo + Mobile Controls -->
+            <div class="flex items-center justify-between w-full xl:w-auto">
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('home')">
+                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500/25 via-purple-500/20 to-cyan-500/25 border border-indigo-400/35 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                        <svg viewBox="0 0 64 64" class="w-7 h-7" fill="none">
+                            <polygon points="32,6 54,19 54,45 32,58 10,45 10,19" stroke="#818cf8" stroke-width="3" fill="rgba(99,102,241,0.18)"/>
+                            <circle cx="32" cy="32" r="7" fill="#38bdf8"/>
+                            <circle cx="32" cy="14" r="3.5" fill="#c084fc"/>
+                            <circle cx="48" cy="41" r="3.5" fill="#34d399"/>
+                            <circle cx="16" cy="41" r="3.5" fill="#38bdf8"/>
+                            <path d="M32 14V25M48 41L38 35.5M16 41L26 35.5" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white">
+                                Synapse<span class="bg-gradient-to-r from-cyan-400 to-indigo-400 bg-clip-text text-transparent">Lab</span>
+                            </h1>
+                            <span id="header-account-badge" class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Privat</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 hidden sm:block">KI-Tutor, Voice-Coach & Smart Recall</p>
+                    </div>
+                </div>
+
+                <!-- Mobile Rechts: Streak + Profil + Zahnrad -->
+                <div class="flex items-center gap-1.5 xl:hidden">
+                    <div class="flex items-center gap-1 bg-slate-900/80 border border-amber-500/30 px-2.5 py-1.5 rounded-xl">
+                        <span class="text-sm">🔥</span>
+                        <span id="header-streak-mobile" class="text-xs font-bold text-amber-300">0</span>
+                    </div>
+                    <button onclick="openAccountSwitcher()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/80 text-xs font-medium text-slate-200">
+                        <span id="header-avatar-mobile">🚀</span>
+                    </button>
+                    <button onclick="openSettingsModal()" title="Einstellungen" class="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white transition">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mitte: Reiter-Leiste mit individuellen farbigen Bild-Badges -->
+            <nav class="flex items-center gap-1.5 overflow-x-auto w-full xl:w-auto pb-1 xl:pb-0 no-scrollbar" id="main-tabs">
+                <button onclick="switchTab('home')" data-tab="home" class="tab-btn active flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-indigo-600 text-white shadow-md shadow-indigo-500/25">
+                    <span class="w-6 h-6 rounded-lg bg-white/15 flex items-center justify-center text-sm shadow-inner">🏠</span>
+                    <span>Home</span>
+                </button>
+                <button onclick="switchTab('tutor')" data-tab="tutor" class="tab-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-300 hover:bg-slate-800/80">
+                    <span class="w-6 h-6 rounded-lg bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-sm">🤖</span>
+                    <span>KI-Tutor</span>
+                </button>
+                <button onclick="switchTab('voice')" data-tab="voice" class="tab-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-300 hover:bg-slate-800/80">
+                    <span class="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-sm">🎙️</span>
+                    <span>Voice-Coach</span>
+                </button>
+                <button onclick="switchTab('flashcards')" data-tab="flashcards" class="tab-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-300 hover:bg-slate-800/80">
+                    <span class="w-6 h-6 rounded-lg bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-sm">🗂️</span>
+                    <span>Karteikarten</span>
+                </button>
+                <button onclick="switchTab('quiz')" data-tab="quiz" class="tab-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-300 hover:bg-slate-800/80">
+                    <span class="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-sm">📝</span>
+                    <span>Notizen & Quiz</span>
+                </button>
+                <button onclick="switchTab('chess')" data-tab="chess" class="tab-btn flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition text-slate-300 hover:bg-slate-800/80">
+                    <span class="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-sm">♟️</span>
+                    <span>Schach-Labor</span>
+                </button>
+            </nav>
+
+            <!-- Desktop Rechts: Streak + Aktiver Account + Zahnrad -->
+            <div class="hidden xl:flex items-center gap-2.5">
+                <div onclick="switchTab('home')" class="cursor-pointer flex items-center gap-1.5 bg-slate-900/85 hover:bg-slate-800 border border-amber-500/30 px-3 py-2 rounded-xl transition" title="Täglicher Lern-Streak">
+                    <span class="text-sm">🔥</span>
+                    <span id="header-streak-desktop" class="text-xs font-bold text-amber-300">0 Tage</span>
+                </div>
+
+                <!-- Aktiver User Pill -->
+                <button onclick="openAccountSwitcher()" class="flex items-center gap-2 bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 hover:border-indigo-500/40 px-3 py-1.5 rounded-xl transition" title="Account wechseln oder abmelden">
+                    <span id="header-avatar-desktop" class="w-6 h-6 rounded-lg bg-indigo-500/25 flex items-center justify-center text-sm">🚀</span>
+                    <span id="header-username-desktop" class="text-xs font-semibold text-slate-200 max-w-[100px] truncate">Lernender</span>
+                    <i data-lucide="chevrons-up-down" class="w-3.5 h-3.5 text-slate-400"></i>
+                </button>
+
+                <!-- Zahnrad Einstellungen -->
+                <button onclick="openSettingsModal()" title="Einstellungen öffnen" class="p-2.5 rounded-xl bg-slate-900/85 hover:bg-indigo-600/20 border border-slate-700/80 hover:border-indigo-500/50 text-slate-300 hover:text-white transition group">
+                    <i data-lucide="settings" class="w-4 h-4 group-hover:rotate-45 transition-transform duration-300"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Gast-Hinweis Banner (nur sichtbar wenn als Gast eingeloggt) -->
+        <div id="guest-warning-banner" class="hidden mb-5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-indigo-500/15 border border-amber-500/30 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-xs text-amber-200">
+                <span class="text-lg">⚠️</span>
+                <span>Du nutzt <strong>SynapseLab als Gast</strong>. Dein Fortschritt wird nicht dauerhaft einem Account zugeordnet.</span>
+            </div>
+            <button onclick="convertGuestToAccount()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shrink-0">
+                Jetzt in Account speichern
+            </button>
+        </div>
+
+        <!-- ==================== REITER 0: HOME DASHBOARD ==================== -->
+        <section id="tab-home" class="tab-content flex-1 space-y-6">
+            
+            <!-- Hero Banner mit Illustrationen für Streak, Notenschnitt & XP -->
+            <div class="glass-panel rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 border border-indigo-500/20 relative overflow-hidden">
+                <div class="flex items-center gap-4 z-10">
+                    <div id="home-hero-avatar" class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-indigo-500/30 to-cyan-500/20 border border-indigo-400/35 flex items-center justify-center text-3xl sm:text-4xl shadow-xl shrink-0">
+                        🚀
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-mono uppercase tracking-wider text-cyan-400">Dein Lern-Dashboard</span>
+                            <span class="text-slate-600">•</span>
+                            <span id="home-today-date" class="text-xs text-slate-400">Heute</span>
+                        </div>
+                        <h2 id="home-welcome-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Willkommen zurück!</h2>
+                        <p class="text-xs sm:text-sm text-slate-400 mt-1">Alle Fächer, Termine und Noten sind sicher in deinem persönlichen Profil gespeichert.</p>
+                    </div>
+                </div>
+
+                <!-- 3 Visuelle KPI-Karten -->
+                <div class="grid grid-cols-3 gap-3 w-full lg:w-auto z-10">
+                    <!-- Streak Karte -->
+                    <div class="glass-card rounded-2xl p-3.5 sm:px-5 text-center border-amber-500/30 bg-gradient-to-b from-amber-500/15 to-transparent">
+                        <div class="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center mx-auto mb-1.5 text-xl">🔥</div>
+                        <div id="home-streak-count" class="text-xl sm:text-2xl font-extrabold text-white">0</div>
+                        <span class="text-[11px] text-amber-200/80 font-medium block">Tage Streak</span>
+                    </div>
+
+                    <!-- Notenschnitt Karte -->
+                    <div class="glass-card rounded-2xl p-3.5 sm:px-5 text-center border-emerald-500/30 bg-gradient-to-b from-emerald-500/15 to-transparent">
+                        <div class="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-1.5 text-xl">🏆</div>
+                        <div id="home-avg-grade" class="text-xl sm:text-2xl font-extrabold text-white">—</div>
+                        <span class="text-[11px] text-emerald-200/80 font-medium block">Notenschnitt</span>
+                    </div>
+
+                    <!-- Lernpunkte Karte -->
+                    <div class="glass-card rounded-2xl p-3.5 sm:px-5 text-center border-indigo-500/30 bg-gradient-to-b from-indigo-500/15 to-transparent">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/20 flex items-center justify-center mx-auto mb-1.5 text-xl">⚡</div>
+                        <div id="xp-counter" class="text-xl sm:text-2xl font-extrabold text-white">0</div>
+                        <span class="text-[11px] text-indigo-200/80 font-medium block">Lernpunkte</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Haupt-Grid: Fächer, Termine & Tests, Notenschnitt -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- SPALTE 1 (5 Spalten): FÄCHER MIT EIGENEN BILDERN/ICONS -->
+                <div class="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-xl">📚</div>
+                                <div>
+                                    <h3 class="font-bold text-white text-base">Meine Fächer</h3>
+                                    <p class="text-[11px] text-slate-400">Tippe auf ein Fach zum direkten KI-Training</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="home-subjects-list" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <!-- Neues Fach mit Bild-Auswahl hinzufügen -->
+                    <div class="mt-4 pt-4 border-t border-slate-800/80 space-y-2">
+                        <div class="flex gap-2">
+                            <select id="new-subject-icon" class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-base text-white focus:outline-none focus:border-indigo-500" title="Fach-Symbol wählen">
+                                <option value="📐">📐 Mathe</option>
+                                <option value="🇬🇧">🇬🇧 Englisch</option>
+                                <option value="🧬">🧬 Bio</option>
+                                <option value="🏛️">🏛️ Geschichte</option>
+                                <option value="⚗️">⚗️ Chemie</option>
+                                <option value="⚡">⚡ Physik</option>
+                                <option value="💻">💻 Info</option>
+                                <option value="📖">📖 Deutsch</option>
+                                <option value="🇫🇷">🇫🇷 Französisch</option>
+                                <option value="🌍">🌍 Erdkunde</option>
+                                <option value="🎨">🎨 Kunst</option>
+                                <option value="🎵">🎵 Musik</option>
+                            </select>
+                            <input type="text" id="new-subject-input" placeholder="Fachname (z.B. Physik)..." 
+                                class="flex-1 bg-slate-950/90 border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+                                onkeydown="if(event.key==='Enter') addSubject()">
+                            <button onclick="addSubject()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1 transition shrink-0">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Fach</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SPALTE 2 (4 Spalten): TERMINE & TESTS MIT VISUELLEN BADGES -->
+                <div class="lg:col-span-4 glass-panel rounded-3xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-400/30 flex items-center justify-center text-xl">🗓️</div>
+                                <div>
+                                    <h3 class="font-bold text-white text-base">Termine & Tests</h3>
+                                    <p class="text-[11px] text-slate-400">Klassenarbeiten, Vokabeltests & Abgaben</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="home-events-list" class="space-y-2.5 max-h-[310px] overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <!-- Neuen Test / Termin mit Typ-Icon eintragen -->
+                    <div class="mt-4 pt-4 border-t border-slate-800/80 space-y-2">
+                        <div class="flex gap-2">
+                            <select id="event-type-select" class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none focus:border-rose-500">
+                                <option value="📝">📝 Test</option>
+                                <option value="🎓">🎓 Klausur</option>
+                                <option value="🗣️">🗣️ Vokabeln</option>
+                                <option value="🎤">🎤 Referat</option>
+                                <option value="📌">📌 Abgabe</option>
+                            </select>
+                            <input type="text" id="event-subject-input" list="user-subjects-datalist" placeholder="Fach (optional)..." 
+                                class="flex-1 bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                            <datalist id="user-subjects-datalist"></datalist>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="event-title-input" placeholder="Thema / Titel..." 
+                                class="flex-1 bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                            <input type="date" id="event-date-input" 
+                                class="bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-rose-500">
+                            <button onclick="addExamEvent()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition shrink-0">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SPALTE 3 (3 Spalten): NOTENSCHNITT & EINSTELLUNGEN -->
+                <div class="lg:col-span-3 flex flex-col gap-6">
+                    
+                    <!-- Notenschnitt -->
+                    <div class="glass-panel rounded-3xl p-5 shadow-xl flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-lg">📊</div>
+                                    <h3 class="font-bold text-white text-base">Notenschnitt</h3>
+                                </div>
+                                <span id="grade-badge-pill" class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Ø —</span>
+                            </div>
+
+                            <div id="home-grades-list" class="space-y-2 max-h-[210px] overflow-y-auto pr-1 mb-3"></div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800/80 space-y-2">
+                            <div class="flex gap-1.5">
+                                <input type="text" id="grade-subject-input" list="user-subjects-datalist" placeholder="Fach..." 
+                                    class="flex-1 min-w-0 bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                                <input type="number" id="grade-value-input" step="0.1" min="1" max="6" placeholder="1.0 - 6.0" 
+                                    class="w-24 bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500"
+                                    onkeydown="if(event.key==='Enter') addGrade()">
+                            </div>
+                            <button onclick="addGrade()" class="w-full py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+                                + Note speichern
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Einstellungen-Karte -->
+                    <div onclick="openSettingsModal()" class="glass-panel hover:border-indigo-500/45 rounded-3xl p-4 shadow-xl cursor-pointer transition group flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-slate-800/90 group-hover:bg-indigo-600/20 border border-slate-700 flex items-center justify-center text-xl">
+                                ⚙️
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-white text-sm">Einstellungen</h4>
+                                <p class="text-[11px] text-slate-400">Account, API-Key & Export</p>
+                            </div>
+                        </div>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500 group-hover:text-white transition"></i>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== REITER 1: KI-TUTOR (CHAT) ==================== -->
+        <main id="tab-tutor" class="tab-content hidden flex-1 flex flex-col glass-panel rounded-3xl overflow-hidden shadow-2xl">
+            <div class="p-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 bg-slate-900/40">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-base">🤖</span>
+                    <input type="text" id="tutor-topic-input" placeholder="Aktuelles Fach / Thema (z.B. Fotosynthese, Englisch Zeiten)..." 
+                        class="bg-slate-950/70 border border-slate-700/80 rounded-xl px-3.5 py-1.5 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-indigo-500 w-64 sm:w-80">
+                </div>
+                <button onclick="clearChatHistory()" class="text-xs text-slate-400 hover:text-rose-400 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-800/60 transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Chat leeren</span>
+                </button>
+            </div>
+
+            <div id="chat-messages" class="flex-1 p-4 sm:p-6 overflow-y-auto space-y-4 max-h-[54vh] min-h-[340px]"></div>
+
+            <div class="px-4 pt-3 pb-1 flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-slate-800/60 bg-slate-950/30">
+                <button onclick="sendQuickPrompt('Erkläre mir das Thema so einfach wie möglich mit einem Alltagsbeispiel.')" class="text-xs px-3 py-1.5 rounded-full bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 whitespace-nowrap transition">
+                    ✨ Erkläre es einfach
+                </button>
+                <button onclick="sendQuickPrompt('Stelle mir jetzt eine Prüfungsfrage zu diesem Thema und warte auf meine Antwort.')" class="text-xs px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 whitespace-nowrap transition">
+                    🎯 Teste mich ab
+                </button>
+                <button onclick="sendQuickPrompt('Fasse die 5 wichtigsten Kernpunkte kurz und knackig zusammen.')" class="text-xs px-3 py-1.5 rounded-full bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 whitespace-nowrap transition">
+                    📌 5 Kernpunkte
+                </button>
+                <button onclick="sendQuickPrompt('Gib mir eine kreative Eselsbrücke, damit ich mir das nie wieder vergesse.')" class="text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 whitespace-nowrap transition">
+                    🧠 Eselsbrücke
+                </button>
+            </div>
+
+            <div class="p-3 sm:p-4 bg-slate-950/50 flex items-center gap-2.5">
+                <input type="text" id="chat-input" placeholder="Stelle eine Lernfrage oder gib deine Antwort ein..." 
+                    class="flex-1 bg-slate-900/90 border border-slate-700/80 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    onkeydown="if(event.key==='Enter') sendChatMessage()">
+                <button onclick="sendChatMessage()" class="px-4 sm:px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-medium text-sm flex items-center gap-2 shadow-lg shadow-indigo-500/25 transition">
+                    <span class="hidden sm:inline">Senden</span>
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </main>
+
+        <!-- ==================== REITER 2: VOICE-COACH ==================== -->
+        <section id="tab-voice" class="tab-content hidden flex-1 glass-panel rounded-3xl p-5 sm:p-8 shadow-2xl flex flex-col items-center justify-between text-center">
+            <div class="max-w-xl w-full">
+                <span class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 mb-3">
+                    🎙️ Mündlicher Lern-Modus
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-bold text-white mb-2">Voice-Coach & Mündliche Abfrage</h2>
+                <p class="text-sm text-slate-400 mb-5">Sprich direkt mit deiner Lern-KI – ideal für Vokabeln, mündliche Prüfungen oder zum freien Erklären von Stoff.</p>
+
+                <div class="flex flex-wrap justify-center gap-2 mb-6">
+                    <select id="voice-mode-select" class="bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                        <option value="quiz">Modus: Mündliche Abfrage (KI fragt dich ab)</option>
+                        <option value="vocab">Modus: Vokabel- & Aussprache-Trainer</option>
+                        <option value="explain">Modus: Thema einfach erklären lassen</option>
+                        <option value="feynman">Modus: Feynman-Check (Du erklärst es der KI)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="my-4 flex flex-col items-center">
+                <button id="voice-orb-btn" onclick="toggleVoiceRecording()" class="voice-orb w-32 h-32 sm:w-40 sm:h-40 rounded-full flex flex-col items-center justify-center text-white cursor-pointer relative group">
+                    <i data-lucide="mic" id="voice-orb-icon" class="w-10 h-10 sm:w-12 sm:h-12 mb-1 transition-transform group-hover:scale-110"></i>
+                    <span id="voice-orb-label" class="text-xs font-semibold tracking-wide uppercase">Tippen</span>
+                </button>
+                <p id="voice-status-text" class="text-xs sm:text-sm text-cyan-300 mt-4 font-medium">Bereit zum Zuhören</p>
+            </div>
+
+            <div class="w-full max-w-2xl space-y-3 mt-4 text-left">
+                <div class="glass-card rounded-2xl p-4">
+                    <div class="text-[11px] font-mono uppercase text-slate-400 mb-1">Dein Gesprochenes:</div>
+                    <p id="voice-user-transcript" class="text-sm text-slate-200 italic">Noch keine Spracheingabe...</p>
+                </div>
+                <div class="glass-card rounded-2xl p-4 border-indigo-500/20">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-mono uppercase text-indigo-400">Antwort des Voice-Coaches:</span>
+                        <button onclick="stopSpeaking()" class="text-xs text-slate-400 hover:text-white flex items-center gap-1">
+                            <i data-lucide="volume-x" class="w-3.5 h-3.5"></i> Stopp
+                        </button>
+                    </div>
+                    <p id="voice-ai-response" class="text-sm text-slate-100 leading-relaxed">Tippe auf den leuchtenden Kreis und sage z.B.: „Frage mich 5 englische Vokabeln ab“ oder „Erkläre mir den Satz des Pythagoras“.</p>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                    <input type="text" id="voice-fallback-input" placeholder="Oder hier tippen & vorlesen lassen..." 
+                        class="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-500"
+                        onkeydown="if(event.key==='Enter') handleVoiceTurn(this.value)">
+                    <button onclick="handleVoiceTurn(document.getElementById('voice-fallback-input').value)" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-medium transition">
+                        Sprechen
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== REITER 3: KARTEIKARTEN ==================== -->
+        <section id="tab-flashcards" class="tab-content hidden flex-1 glass-panel rounded-3xl p-5 sm:p-8 shadow-2xl">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <div class="lg:col-span-5 glass-card rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-400/30 flex items-center justify-center text-base">🪄</span>
+                        <h3 class="font-bold text-white text-base">KI-Karteikarten Generator</h3>
+                    </div>
+                    <p class="text-xs text-slate-400">Gib ein Thema oder einen Lerntext ein – die KI erstellt sofort prüfungsrelevante Active-Recall-Karten für deinen Account.</p>
+                    
+                    <textarea id="fc-ai-topic" rows="4" placeholder="z.B. Französische Revolution, Aufbau einer Pflanzenzelle, Spanische Verben..." 
+                        class="w-full bg-slate-950/80 border border-slate-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-purple-500"></textarea>
+                    
+                    <button id="fc-generate-btn" onclick="generateAIFlashcards()" class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-purple-500/20 transition">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>5 Lernkarten per KI erstellen</span>
+                    </button>
+
+                    <div class="border-t border-slate-800 pt-4">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Eigene Karte hinzufügen</h4>
+                        <input type="text" id="fc-front-input" placeholder="Vorderseite (Frage / Begriff)" class="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mb-2 focus:outline-none focus:border-indigo-500">
+                        <input type="text" id="fc-back-input" placeholder="Rückseite (Antwort / Erklärung)" class="w-full bg-slate-950/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mb-2 focus:outline-none focus:border-indigo-500">
+                        <button onclick="addManualFlashcard()" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition">
+                            + Karte speichern
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <span id="fc-counter" class="text-xs font-mono text-slate-400">Karte 1 / 3</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="deleteCurrentCard()" class="text-xs text-slate-400 hover:text-rose-400 px-2 py-1 rounded hover:bg-slate-800 transition">Karte löschen</button>
+                        </div>
+                    </div>
+
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-5">
+                        <div id="fc-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300" style="width: 33%"></div>
+                    </div>
+
+                    <div class="perspective-1000 w-full h-72 sm:h-80 cursor-pointer mb-5" onclick="flipCard()">
+                        <div id="flashcard-inner" class="relative w-full h-full transform-style-3d">
+                            <div class="absolute inset-0 backface-hidden glass-card rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center border-indigo-500/30 shadow-xl">
+                                <span id="fc-tag" class="text-[11px] font-mono uppercase px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 mb-4">Biologie</span>
+                                <h3 id="fc-front-text" class="text-lg sm:text-2xl font-bold text-white leading-snug">Lade Karte...</h3>
+                                <span class="text-xs text-slate-400 mt-6 flex items-center gap-1">
+                                    <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Tippen zum Umdrehen
+                                </span>
+                            </div>
+                            <div class="absolute inset-0 backface-hidden rotate-y-180 glass-card rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center bg-slate-900/90 border-cyan-500/40 shadow-xl">
+                                <span class="text-[11px] font-mono uppercase px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 mb-4">Lösung</span>
+                                <p id="fc-back-text" class="text-base sm:text-xl text-slate-100 leading-relaxed">...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button onclick="rateCard('again')" class="py-3 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex flex-col items-center gap-1 transition">
+                            <span>Nochmal</span>
+                            <span class="text-[10px] opacity-75">&lt; 1 Min</span>
+                        </button>
+                        <button onclick="rateCard('hard')" class="py-3 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold flex flex-col items-center gap-1 transition">
+                            <span>Schwer</span>
+                            <span class="text-[10px] opacity-75">+12 Std</span>
+                        </button>
+                        <button onclick="rateCard('good')" class="py-3 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex flex-col items-center gap-1 transition">
+                            <span>Gut</span>
+                            <span class="text-[10px] opacity-75">+2 Tage</span>
+                        </button>
+                        <button onclick="rateCard('easy')" class="py-3 px-3 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex flex-col items-center gap-1 transition">
+                            <span>Einfach</span>
+                            <span class="text-[10px] opacity-75">+5 Tage</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== REITER 4: NOTIZEN & QUIZ ==================== -->
+        <section id="tab-quiz" class="tab-content hidden flex-1 glass-panel rounded-3xl p-5 sm:p-8 shadow-2xl">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="flex flex-col">
+                    <h2 class="text-lg font-bold text-white mb-1 flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-base">📝</span>
+                        <span>Lernzettel & Text-Analyse</span>
+                    </h2>
+                    <p class="text-xs text-slate-400 mb-4">Füge deinen Unterrichtsstoff oder Notizen ein. Die KI erstellt sofort eine Lern-Übersicht oder ein Quiz.</p>
+
+                    <textarea id="notes-input" rows="10" placeholder="Füge hier deinen Lerntext, Stichpunkte oder ein Thema ein..." 
+                        class="w-full flex-1 bg-slate-950/80 border border-slate-700 rounded-2xl p-4 text-sm text-slate-100 focus:outline-none focus:border-emerald-500 mb-4"></textarea>
+
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="processNotes('summary')" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition">
+                            <i data-lucide="list-checks" class="w-4 h-4 text-cyan-400"></i>
+                            <span>Zusammenfassung</span>
+                        </button>
+                        <button onclick="processNotes('quiz')" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition">
+                            <i data-lucide="help-circle" class="w-4 h-4"></i>
+                            <span>Interaktives Quiz</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5 sm:p-6 flex flex-col min-h-[380px]">
+                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+                        <span id="notes-output-title" class="text-sm font-bold text-slate-200">Ausgabe & Prüfung</span>
+                        <span id="quiz-score-badge" class="hidden text-xs font-mono px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">0 / 0 Richtig</span>
+                    </div>
+
+                    <div id="notes-output-container" class="flex-1 overflow-y-auto text-sm text-slate-300">
+                        <div class="h-full flex flex-col items-center justify-center text-center text-slate-500 py-10">
+                            <span class="text-4xl mb-3 opacity-50">🎯</span>
+                            <p class="max-w-xs text-xs">Füge links einen Text ein und wähle aus, ob du eine Zusammenfassung oder ein Multiple-Choice-Quiz generieren möchtest.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== REITER 5: SCHACH-LABOR ==================== -->
+        <section id="tab-chess" class="tab-content hidden flex-1 glass-panel rounded-3xl p-4 sm:p-7 shadow-2xl">
+            <!-- Header & Sub-Modi Auswahl -->
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-800/80">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/35 flex items-center justify-center text-2xl shadow-lg">
+                        ♟️
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-xl font-extrabold text-white">Schach-Labor</h2>
+                            <span id="chess-stats-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">0 Rätsel • 0 Siege</span>
+                        </div>
+                        <p class="text-xs text-slate-400">Trainiere gegen abgestufte Bots, lerne Eröffnungen Zug für Zug und löse Taktik-Rätsel.</p>
+                    </div>
+                </div>
+
+                <!-- 3 Sub-Tabs -->
+                <div class="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-800 w-full md:w-auto overflow-x-auto no-scrollbar">
+                    <button onclick="switchChessMode('bot')" id="chess-mode-btn-bot" class="chess-sub-btn flex-1 md:flex-initial px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-amber-500 text-slate-950 shadow">
+                        🤖 Bot-Arena
+                    </button>
+                    <button onclick="switchChessMode('openings')" id="chess-mode-btn-openings" class="chess-sub-btn flex-1 md:flex-initial px-3.5 py-2 rounded-xl text-xs font-semibold transition text-slate-300 hover:text-white">
+                        📖 Eröffnungen
+                    </button>
+                    <button onclick="switchChessMode('tactics')" id="chess-mode-btn-tactics" class="chess-sub-btn flex-1 md:flex-initial px-3.5 py-2 rounded-xl text-xs font-semibold transition text-slate-300 hover:text-white">
+                        ⚡ Taktik-Rätsel
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hauptbereich: Links Interaktives Schachbrett, Rechts Steuerung & Lern-Panel -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- LINKE SPALTE (6 Spalten): SCHACHBRETT -->
+                <div class="lg:col-span-6 flex flex-col items-center">
+                    <!-- Oberer Spieler-Balken (Gegner / Bot) -->
+                    <div class="w-full max-w-[460px] flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-2xl px-3.5 py-2 mb-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <span id="chess-top-avatar" class="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-base">🌱</span>
+                            <div>
+                                <div id="chess-top-name" class="text-xs font-bold text-white">Anfänger-Bot (400 Elo)</div>
+                                <div id="chess-top-captured" class="text-[11px] text-slate-400 h-4"></div>
+                            </div>
+                        </div>
+                        <span id="chess-turn-indicator" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            Du bist am Zug
+                        </span>
+                    </div>
+
+                    <!-- Das 8x8 Schachbrett -->
+                    <div class="w-full max-w-[460px] p-2 rounded-2xl bg-slate-900/90 border border-slate-700/80 shadow-2xl">
+                        <div id="chess-board" class="chess-board-grid rounded-xl overflow-hidden border border-slate-800"></div>
+                    </div>
+
+                    <!-- Unterer Spieler-Balken (Du) + Board Controls -->
+                    <div class="w-full max-w-[460px] flex items-center justify-between bg-slate-900/80 border border-slate-800 rounded-2xl px-3.5 py-2 mt-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <span id="chess-bottom-avatar" class="w-8 h-8 rounded-xl bg-indigo-500/20 flex items-center justify-center text-base">🚀</span>
+                            <div>
+                                <div id="chess-bottom-name" class="text-xs font-bold text-white">Du (Weiß)</div>
+                                <div id="chess-bottom-captured" class="text-[11px] text-slate-400 h-4"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="flipChessBoard()" title="Brett drehen" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="undoChessMove()" id="chess-undo-btn" title="Zug zurücknehmen" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="resetCurrentChessMode()" title="Neu starten" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RECHTE SPALTE (6 Spalten): MODUS-SPEZIFISCHE LERN- & STEUERUNGS-PANELS -->
+                <div class="lg:col-span-6 space-y-4">
+
+                    <!-- PANEL A: BOT-ARENA -->
+                    <div id="chess-panel-bot" class="chess-mode-panel space-y-4">
+                        <div class="glass-card rounded-2xl p-5">
+                            <h3 class="font-bold text-white text-sm mb-3 flex items-center gap-2">
+                                <span>🤖</span>
+                                <span>Wähle deine Bot-Stärke</span>
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="bot-selector-grid">
+                                <button onclick="selectChessBot(1)" data-bot="1" class="bot-card-btn text-left p-3 rounded-xl border border-amber-400 bg-amber-500/15 transition">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-xs text-white">🌱 Anfänger-Bot</span>
+                                        <span class="text-[10px] font-mono text-amber-300">~400 Elo</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">Macht lockere Züge & übersieht manchmal Figuren. Ideal zum Einstieg.</p>
+                                </button>
+                                <button onclick="selectChessBot(2)" data-bot="2" class="bot-card-btn text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-xs text-white">🛡️ Club-Spieler</span>
+                                        <span class="text-[10px] font-mono text-cyan-300">~900 Elo</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">Schlägt ungedeckte Figuren und achtet auf Materialvorteil.</p>
+                                </button>
+                                <button onclick="selectChessBot(3)" data-bot="3" class="bot-card-btn text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-xs text-white">⚡ Taktik-Bot</span>
+                                        <span class="text-[10px] font-mono text-indigo-300">~1400 Elo</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">Rechnet Züge voraus, besetzt das Zentrum und sucht Gabeln.</p>
+                                </button>
+                                <button onclick="selectChessBot(4)" data-bot="4" class="bot-card-btn text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/60 hover:border-slate-500 transition">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-xs text-white">🧠 Meister-Bot</span>
+                                        <span class="text-[10px] font-mono text-purple-300">~1850 Elo</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400">Tiefe Stellungsbewertung mit Minimax-Suche. Echte Herausforderung!</p>
+                                </button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-2 mt-4 pt-4 border-t border-slate-800">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs text-slate-400">Deine Farbe:</span>
+                                    <button onclick="setPlayerChessColor('w')" id="color-btn-w" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900">⬜ Weiß</button>
+                                    <button onclick="setPlayerChessColor('b')" id="color-btn-b" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">⬛ Schwarz</button>
+                                </div>
+                                <button onclick="requestChessCoachHint()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition">
+                                    <span>💡</span>
+                                    <span>Coach-Tipp</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Coach-Tipp & Zugliste -->
+                        <div id="chess-coach-box" class="hidden glass-card rounded-2xl p-4 border-amber-500/35 bg-amber-500/10">
+                            <div class="text-xs font-bold text-amber-300 mb-1">💡 Schach-Coach Empfehlung:</div>
+                            <p id="chess-coach-text" class="text-xs text-slate-200 leading-relaxed"></p>
+                        </div>
+
+                        <div class="glass-card rounded-2xl p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-slate-300">Zug-Protokoll (Notation)</span>
+                                <span id="chess-game-status-text" class="text-xs font-semibold text-cyan-300">Partie läuft</span>
+                            </div>
+                            <div id="chess-move-history" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 h-28 overflow-y-auto font-mono text-xs text-slate-300 leading-relaxed">
+                                Noch keine Züge gespielt. Klicke auf eine Figur auf dem Brett!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL B: ERÖFFNUNGEN LERNEN -->
+                    <div id="chess-panel-openings" class="chess-mode-panel hidden space-y-4">
+                        <div class="glass-card rounded-2xl p-5">
+                            <h3 class="font-bold text-white text-sm mb-1 flex items-center gap-2">
+                                <span>📖</span>
+                                <span>Eröffnungs-Trainer</span>
+                            </h3>
+                            <p class="text-xs text-slate-400 mb-3">Wähle eine Eröffnung und spiele die Züge selbst auf dem Schachbrett nach:</p>
+                            <div id="openings-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                        </div>
+
+                        <div class="glass-card rounded-2xl p-5 border-cyan-500/30">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 id="opening-active-title" class="font-bold text-base text-white">Italienische Partie</h4>
+                                <span id="opening-step-badge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300">Zug 1 / 6</span>
+                            </div>
+                            <p id="opening-active-desc" class="text-xs text-slate-300 leading-relaxed mb-3"></p>
+                            <div id="opening-moves-chips" class="flex flex-wrap gap-1.5 mb-4"></div>
+                            <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+                                <span id="opening-feedback-msg" class="text-xs font-semibold text-amber-300">Spiele den nächsten Zug auf dem Brett!</span>
+                                <button onclick="showOpeningNextMoveHint()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 font-semibold transition">
+                                    Zug zeigen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL C: TAKTIK-RÄTSEL -->
+                    <div id="chess-panel-tactics" class="chess-mode-panel hidden space-y-4">
+                        <div class="glass-card rounded-2xl p-5 border-purple-500/30">
+                            <div class="flex items-center justify-between mb-2">
+                                <span id="tactic-theme-badge" class="text-[11px] font-mono uppercase px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                                    ⚡ Motiv: Gabel (Fork)
+                                </span>
+                                <span id="tactic-counter-badge" class="text-xs font-mono text-slate-400">Rätsel 1 / 6</span>
+                            </div>
+                            <h3 id="tactic-title" class="font-bold text-lg text-white mb-1">Doppelangriff mit dem Springer</h3>
+                            <p id="tactic-prompt" class="text-xs text-slate-300 leading-relaxed mb-4">Weiß am Zug: Finde den Zug, der König und Turm gleichzeitig angreift!</p>
+
+                            <div id="tactic-feedback-box" class="hidden p-3.5 rounded-xl mb-4 text-xs leading-relaxed"></div>
+
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="showTacticHint()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-amber-300 transition">
+                                    💡 Tipp anzeigen
+                                </button>
+                                <button onclick="nextChessTactic()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-xs font-semibold text-white transition">
+                                    Nächstes Rätsel →
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Taktik-Lexikon -->
+                        <div class="glass-card rounded-2xl p-4">
+                            <h4 class="text-xs font-bold text-slate-300 mb-2.5">Wichtige Taktik-Motive im Überblick:</h4>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                    <strong class="text-amber-300 block">🍴 Gabel (Fork)</strong>
+                                    <span class="text-slate-400">Eine Figur (oft Springer oder Bauer) greift zwei wertvolle Figuren gleichzeitig an.</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                    <strong class="text-cyan-300 block">📌 Fesselung (Pin)</strong>
+                                    <span class="text-slate-400">Eine Figur kann nicht wegziehen, weil dahinter der eigene König steht.</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                    <strong class="text-rose-300 block">🏰 Grundreihenmatt</strong>
+                                    <span class="text-slate-400">Turm oder Dame setzt den König auf der 1./8. Reihe matt, weil eigene Bauern ihn blockieren.</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                                    <strong class="text-emerald-300 block">⚔️ Spieß (Skewer)</strong>
+                                    <span class="text-slate-400">Angriff auf eine wertvolle Figur; wenn sie ausweicht, fällt die Figur dahinter.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- EINSTELLUNGEN MODAL -->
+    <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 hidden">
+        <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-8 shadow-2xl border border-indigo-500/25 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-xl">⚙️</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Einstellungen</h2>
+                        <p class="text-xs text-slate-400">Einstellungen für deinen aktuellen Account</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- Gemini API-Key -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5">
+                    <h3 class="font-bold text-white text-sm mb-1 flex items-center gap-2">
+                        <span>🔑</span>
+                        <span>Gemini API-Key (Für GitHub Pages)</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mb-3">Trage hier euren kostenlosen Google AI Studio API-Key ein, damit die KI auch nach dem Hochladen auf GitHub antwortet:</p>
+                    <div class="flex gap-2">
+                        <input type="password" id="settings-apikey-input" placeholder="AIzaSy..." 
+                            class="flex-1 bg-slate-950/90 border border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500">
+                        <button onclick="saveApiKeySetting()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+                            Speichern
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Datei-Export für GitHub -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        <h4 class="font-bold text-white text-sm">Als Webseite auf GitHub veröffentlichen</h4>
+                        <p class="text-xs text-slate-400">Lade die komplette Anwendung als <code class="text-cyan-400">index.html</code> herunter.</p>
+                    </div>
+                    <button onclick="downloadHtmlFile()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white flex items-center justify-center gap-2 transition shrink-0">
+                        <i data-lucide="download" class="w-4 h-4 text-cyan-400"></i>
+                        <span>index.html laden</span>
+                    </button>
+                </div>
+
+                <!-- Account-Daten Backup & Übertragen -->
+                <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        <h4 class="font-bold text-white text-sm">Account-Fortschritt sichern / übertragen</h4>
+                        <p class="text-xs text-slate-400">Exportiere oder importiere deine Fächer, Noten, Karten & Schach-Stats als JSON.</p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button onclick="exportAccountBackup()" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-xs font-semibold text-indigo-200 transition">
+                            Exportieren
+                        </button>
+                        <label class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-white text-center cursor-pointer transition">
+                            Importieren
+                            <input type="file" accept=".json" class="hidden" onchange="importAccountBackup(event)">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. MULTI-ACCOUNT SYSTEM & DATEN-PERSISTENZ PRO ACCOUNT (KOMPLETT LEER)
+        // =========================================================================
+        const DEFAULT_API_KEY = "";
+        const MODEL_NAME = "gemini-3-flash-preview";
+        const AVATAR_CHOICES = ['🚀', '🧠', '🦊', '🐼', '⚡', '🎓', '🦉', '👾', '🌟', '🔥', '🦁', '🎯'];
+
+        const ACCOUNTS_KEY = 'synapselab_accounts_v1';
+        const SESSION_KEY = 'synapselab_active_session_v1';
+
+        let selectedRegAvatar = '🚀';
+        let currentSession = null;
+        let userData = null;
+
+        // Komplett leerer Startzustand – Nutzer trägt alles selbst ein!
+        function createDefaultUserData() {
+            return {
+                xp: 0,
+                streak: 0,
+                lastStudyDate: null,
+                customApiKey: '',
+                subjects: [],
+                events: [],
+                grades: [],
+                chatHistory: [],
+                flashcards: [],
+                chessStats: {
+                    puzzlesSolved: [],
+                    openingsMastered: [],
+                    botWins: 0
+                }
+            };
+        }
+
+        const runtime = {
+            currentCardIndex: 0,
+            isCardFlipped: false,
+            isRecording: false,
+            recognition: null
+        };
+
+        function getAllAccounts() {
+            try {
+                return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}');
+            } catch {
+                return {};
+            }
+        }
+
+        function saveAllAccounts(accounts) {
+            localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+        }
+
+        function getUserStorageKey(username) {
+            return `synapselab_data_${username.toLowerCase()}`;
+        }
+
+        function saveCurrentUserData() {
+            if (!currentSession || !userData) return;
+            if (currentSession.type === 'user') {
+                userData.chatHistory = (userData.chatHistory || []).slice(-35);
+                localStorage.setItem(getUserStorageKey(currentSession.username), JSON.stringify(userData));
+            }
+            updateDashboardStats();
+        }
+
+        // =========================================================================
+        // 2. AUTH GATE LOGIK (ANMELDEN / REGISTRIEREN / GAST)
+        // =========================================================================
+        function initAuthGate() {
+            // Avatar-Picker rendern
+            const picker = document.getElementById('avatar-picker');
+            if (picker) {
+                picker.innerHTML = '';
+                AVATAR_CHOICES.forEach(av => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = av;
+                    btn.className = `py-2 rounded-xl text-xl border transition ${av === selectedRegAvatar ? 'bg-indigo-600/30 border-indigo-400 scale-105' : 'bg-slate-900/80 border-slate-800 hover:border-slate-600'}`;
+                    btn.onclick = () => {
+                        selectedRegAvatar = av;
+                        initAuthGate();
+                    };
+                    picker.appendChild(btn);
+                });
+            }
+
+            // Gespeicherte Accounts auf diesem Gerät anzeigen
+            const accounts = getAllAccounts();
+            const keys = Object.keys(accounts);
+            const box = document.getElementById('saved-accounts-box');
+            const list = document.getElementById('saved-accounts-list');
+
+            if (keys.length > 0 && box && list) {
+                box.classList.remove('hidden');
+                list.innerHTML = '';
+                keys.forEach(uKey => {
+                    const acc = accounts[uKey];
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600/25 border border-slate-700 hover:border-indigo-400 text-xs text-slate-200 transition';
+                    chip.innerHTML = `<span>${acc.avatar || '🚀'}</span><span class="font-semibold">${acc.displayName}</span>`;
+                    chip.onclick = () => {
+                        document.getElementById('login-username').value = acc.username;
+                        document.getElementById('login-password').focus();
+                    };
+                    list.appendChild(chip);
+                });
+            } else if (box) {
+                box.classList.add('hidden');
+            }
+        }
+
+        function switchAuthMode(mode) {
+            ['login', 'register', 'guest'].forEach(m => {
+                document.getElementById(`auth-view-${m}`).classList.toggle('hidden', m !== mode);
+                const btn = document.getElementById(`auth-tab-${m}`);
+                if (m === mode) {
+                    btn.classList.add('bg-indigo-600', 'text-white', 'shadow-md');
+                    btn.classList.remove('text-slate-400', 'hover:text-white');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md');
+                    btn.classList.add('text-slate-400', 'hover:text-white');
+                }
+            });
+        }
+
+        function handleRegister() {
+            const displayName = document.getElementById('reg-displayname').value.trim();
+            const username = document.getElementById('reg-username').value.trim().toLowerCase();
+            const password = document.getElementById('reg-password').value;
+            const errEl = document.getElementById('register-error');
+
+            if (!displayName || !username || password.length < 4) {
+                errEl.textContent = 'Bitte Name, Benutzername und ein Passwort (min. 4 Zeichen) ausfüllen.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const accounts = getAllAccounts();
+            if (accounts[username]) {
+                errEl.textContent = 'Dieser Benutzername existiert bereits. Bitte melde dich an oder wähle einen anderen.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            accounts[username] = {
+                username,
+                displayName,
+                password,
+                avatar: selectedRegAvatar,
+                createdAt: Date.now()
+            };
+            saveAllAccounts(accounts);
+
+            // Falls der User vorher als Gast Daten gesammelt hat, übernehmen wir sie!
+            const initialData = (currentSession && currentSession.type === 'guest' && userData)
+                ? userData
+                : createDefaultUserData();
+
+            localStorage.setItem(getUserStorageKey(username), JSON.stringify(initialData));
+            startUserSession(accounts[username]);
+            showToast(`Account für ${displayName} erstellt!`, 'success');
+        }
+
+        function handleLogin() {
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+
+            const accounts = getAllAccounts();
+            const acc = accounts[username];
+
+            if (!acc || acc.password !== password) {
+                errEl.textContent = 'Benutzername oder Passwort stimmt nicht.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            startUserSession(acc);
+            showToast(`Willkommen zurück, ${acc.displayName}!`, 'success');
+        }
+
+        function enterGuestMode() {
+            currentSession = {
+                type: 'guest',
+                username: 'gast',
+                displayName: 'Gast',
+                avatar: '👤'
+            };
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+            userData = createDefaultUserData();
+            launchMainApp();
+            showToast('Gast-Modus gestartet', 'info');
+        }
+
+        function startUserSession(account) {
+            currentSession = {
+                type: 'user',
+                username: account.username,
+                displayName: account.displayName,
+                avatar: account.avatar || '🚀'
+            };
+            localStorage.setItem(SESSION_KEY, JSON.stringify(currentSession));
+
+            const savedRaw = localStorage.getItem(getUserStorageKey(account.username));
+            userData = savedRaw ? JSON.parse(savedRaw) : createDefaultUserData();
+            launchMainApp();
+        }
+
+        function launchMainApp() {
+            document.getElementById('auth-gate').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+
+            // Sicherstellen, dass ältere Accounts auch chessStats haben
+            if (!userData.chessStats) {
+                userData.chessStats = { puzzlesSolved: [], openingsMastered: [], botWins: 0 };
+            }
+
+            // Gast-Banner steuern
+            const isGuest = currentSession.type === 'guest';
+            document.getElementById('guest-warning-banner').classList.toggle('hidden', !isGuest);
+            document.getElementById('modal-guest-convert-box').classList.toggle('hidden', !isGuest);
+
+            // Header & Profil UI aktualisieren
+            document.getElementById('header-avatar-desktop').textContent = currentSession.avatar;
+            document.getElementById('header-avatar-mobile').textContent = currentSession.avatar;
+            document.getElementById('header-username-desktop').textContent = currentSession.displayName;
+            document.getElementById('header-account-badge').textContent = isGuest ? 'Gast-Modus' : `@${currentSession.username}`;
+            document.getElementById('home-hero-avatar').textContent = currentSession.avatar;
+
+            checkStreakOnLoad();
+            renderHomeDashboard();
+            renderChatHistory();
+            renderFlashcard();
+            initChessLab();
+            switchTab('home');
+        }
+
+        function logoutAndShowAuth() {
+            closeAccountSwitcher();
+            localStorage.removeItem(SESSION_KEY);
+            sessionStorage.removeItem(SESSION_KEY);
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('auth-gate').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+            initAuthGate();
+        }
+
+        function convertGuestToAccount() {
+            closeAccountSwitcher();
+            document.getElementById('main-app').classList.add('hidden');
+            document.getElementById('auth-gate').classList.remove('hidden');
+            switchAuthMode('register');
+            showToast('Erstelle jetzt einen Account – deine aktuellen Gast-Daten werden übernommen!', 'info');
+        }
+
+        function openAccountSwitcher() {
+            document.getElementById('modal-active-avatar').textContent = currentSession.avatar;
+            document.getElementById('modal-active-name').textContent = currentSession.displayName;
+            document.getElementById('modal-active-sub').textContent = currentSession.type === 'guest'
+                ? 'Temporäre Gast-Sitzung'
+                : `Angemeldet als @${currentSession.username} • Fortschritt gespeichert`;
+            document.getElementById('account-modal').classList.remove('hidden');
+        }
+
+        function closeAccountSwitcher() {
+            document.getElementById('account-modal').classList.add('hidden');
+        }
+
+        // =========================================================================
+        // 3. STREAK, XP & HOME DASHBOARD (FÄCHER, TERMINE, NOTEN)
+        // =========================================================================
+        function checkStreakOnLoad() {
+            if (!userData || !userData.lastStudyDate) return;
+            const todayStr = new Date().toDateString();
+            const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+            if (userData.lastStudyDate !== todayStr && userData.lastStudyDate !== yesterdayStr) {
+                userData.streak = 0;
+                saveCurrentUserData();
+            }
+        }
+
+        function recordDailyActivity() {
+            if (!userData) return;
+            const todayStr = new Date().toDateString();
+            if (userData.lastStudyDate !== todayStr) {
+                const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+                userData.streak = (userData.lastStudyDate === yesterdayStr) ? (userData.streak + 1) : 1;
+                userData.lastStudyDate = todayStr;
+            }
+        }
+
+        function addXP(points, reason) {
+            if (!userData) return;
+            recordDailyActivity();
+            userData.xp += points;
+            saveCurrentUserData();
+            if (reason) showToast(`+${points} XP: ${reason}`, 'success');
+        }
+
+        function updateDashboardStats() {
+            if (!userData || !currentSession) return;
+            document.getElementById('xp-counter').textContent = userData.xp;
+            document.getElementById('home-streak-count').textContent = userData.streak;
+            document.getElementById('header-streak-desktop').textContent = `${userData.streak} ${userData.streak === 1 ? 'Tag' : 'Tage'}`;
+            document.getElementById('header-streak-mobile').textContent = userData.streak;
+
+            document.getElementById('home-welcome-title').textContent = `Hey ${currentSession.displayName}! 👋`;
+            document.getElementById('home-today-date').textContent = new Date().toLocaleDateString('de-DE', {
+                weekday: 'long', day: '2-digit', month: 'long'
+            });
+        }
+
+        function renderHomeDashboard() {
+            renderSubjects();
+            renderEvents();
+            renderGrades();
+            updateDashboardStats();
+        }
+
+        function renderSubjects() {
+            const listEl = document.getElementById('home-subjects-list');
+            const datalistEl = document.getElementById('user-subjects-datalist');
+            if (!listEl || !userData) return;
+
+            listEl.innerHTML = '';
+            if (datalistEl) {
+                datalistEl.innerHTML = userData.subjects.map(s => `<option value="${s.name}">`).join('');
+            }
+
+            if (userData.subjects.length === 0) {
+                listEl.innerHTML = `
+                    <div class="rounded-2xl border border-dashed border-slate-700/80 p-5 text-center">
+                        <span class="text-2xl block mb-1.5">📚</span>
+                        <p class="text-xs font-semibold text-slate-300">Noch keine Fächer eingetragen</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Füge unten deine eigenen Schulfächer oder Themen hinzu.</p>
+                    </div>`;
+                return;
+            }
+
+            userData.subjects.forEach(sub => {
+                const icon = sub.icon || '📘';
+                const cardCount = userData.flashcards.filter(c => (c.tag || '').toLowerCase().includes(sub.name.toLowerCase())).length;
+
+                const item = document.createElement('div');
+                item.className = 'glass-card rounded-2xl p-3 flex items-center justify-between gap-2 group';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 cursor-pointer flex-1 min-w-0" onclick="startLearningSubject('${sub.name}')">
+                        <div class="w-10 h-10 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-center text-xl shrink-0 shadow-inner">
+                            ${icon}
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="font-semibold text-sm text-white group-hover:text-indigo-300 transition truncate">${sub.name}</h4>
+                            <span class="text-[11px] text-slate-400 block">${cardCount} Karten • Tippen zum Lernen</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="startLearningSubject('${sub.name}')" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-600 text-indigo-300 hover:text-white text-[11px] font-semibold transition">
+                            Lernen
+                        </button>
+                        <button onclick="deleteSubject(${sub.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 transition">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function addSubject() {
+            const input = document.getElementById('new-subject-input');
+            const icon = document.getElementById('new-subject-icon').value || '📘';
+            const name = input.value.trim();
+            if (!name) return;
+
+            userData.subjects.push({ id: Date.now(), name, icon });
+            input.value = '';
+            saveCurrentUserData();
+            renderSubjects();
+            showToast(`${icon} Fach „${name}“ gespeichert!`, 'success');
+        }
+
+        function deleteSubject(id) {
+            userData.subjects = userData.subjects.filter(s => s.id !== id);
+            saveCurrentUserData();
+            renderSubjects();
+        }
+
+        function startLearningSubject(subjectName) {
+            document.getElementById('tutor-topic-input').value = subjectName;
+            switchTab('tutor');
+            showToast(`Fach „${subjectName}“ im KI-Tutor geöffnet!`, 'info');
+        }
+
+        function renderEvents() {
+            const listEl = document.getElementById('home-events-list');
+            if (!listEl || !userData) return;
+            listEl.innerHTML = '';
+
+            const sorted = [...userData.events].sort((a, b) => new Date(a.date) - new Date(b.date));
+            if (sorted.length === 0) {
+                listEl.innerHTML = `
+                    <div class="rounded-2xl border border-dashed border-slate-700/80 p-5 text-center">
+                        <span class="text-2xl block mb-1.5">🗓️</span>
+                        <p class="text-xs font-semibold text-slate-300">Keine Termine eingetragen</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Trage unten eigene Tests, Klausuren oder Abgaben ein.</p>
+                    </div>`;
+                return;
+            }
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            sorted.forEach(ev => {
+                const targetDate = new Date(ev.date + 'T00:00:00');
+                const diffDays = Math.round((targetDate - today) / 86400000);
+
+                let badgeText = `in ${diffDays} Tagen`;
+                let badgeClass = 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+
+                if (diffDays < 0) {
+                    badgeText = 'Vorbei';
+                    badgeClass = 'bg-slate-800/60 text-slate-500 border-slate-800';
+                } else if (diffDays === 0) {
+                    badgeText = 'Heute!';
+                    badgeClass = 'bg-rose-500/25 text-rose-300 border-rose-500/40 animate-pulse';
+                } else if (diffDays === 1) {
+                    badgeText = 'Morgen';
+                    badgeClass = 'bg-amber-500/25 text-amber-300 border-amber-500/40';
+                } else if (diffDays <= 5) {
+                    badgeClass = 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                }
+
+                const formattedDate = targetDate.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+                const evIcon = ev.icon || '📝';
+
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl p-3 flex items-center justify-between gap-2';
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-400/25 flex items-center justify-center text-base shrink-0">
+                            ${evIcon}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                ${ev.subject ? `<span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300">${ev.subject}</span>` : ''}
+                                <span class="text-[11px] text-slate-400">${formattedDate}</span>
+                            </div>
+                            <p class="text-xs font-semibold text-white truncate">${ev.title}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[10px] font-bold px-2 py-1 rounded-lg border ${badgeClass}">${badgeText}</span>
+                        <button onclick="deleteExamEvent(${ev.id})" class="p-1 text-slate-500 hover:text-rose-400 transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function addExamEvent() {
+            const icon = document.getElementById('event-type-select').value || '📝';
+            const subject = document.getElementById('event-subject-input').value.trim();
+            const title = document.getElementById('event-title-input').value.trim();
+            const date = document.getElementById('event-date-input').value;
+
+            if (!title || !date) {
+                showToast('Bitte Titel und Datum angeben.', 'error');
+                return;
+            }
+
+            userData.events.push({ id: Date.now(), icon, subject, title, date });
+            document.getElementById('event-title-input').value = '';
+            document.getElementById('event-subject-input').value = '';
+            saveCurrentUserData();
+            renderEvents();
+            showToast('Termin gespeichert!', 'success');
+        }
+
+        function deleteExamEvent(id) {
+            userData.events = userData.events.filter(e => e.id !== id);
+            saveCurrentUserData();
+            renderEvents();
+        }
+
+        function renderGrades() {
+            const listEl = document.getElementById('home-grades-list');
+            const avgHeroEl = document.getElementById('home-avg-grade');
+            const avgPillEl = document.getElementById('grade-badge-pill');
+            if (!listEl || !userData) return;
+
+            listEl.innerHTML = '';
+
+            if (userData.grades.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-500 italic py-4 text-center">Noch keine Noten eingetragen.</p>`;
+                avgHeroEl.textContent = '—';
+                avgPillEl.textContent = 'Ø —';
+                return;
+            }
+
+            const sum = userData.grades.reduce((acc, g) => acc + parseFloat(g.value), 0);
+            const avg = (sum / userData.grades.length).toFixed(2).replace('.', ',');
+
+            avgHeroEl.textContent = avg;
+            avgPillEl.textContent = `Ø ${avg}`;
+
+            userData.grades.slice().reverse().forEach(g => {
+                const valFormatted = parseFloat(g.value).toFixed(1).replace('.', ',');
+                const colorClass = g.value <= 2.4 ? 'text-emerald-400' : (g.value <= 3.9 ? 'text-amber-400' : 'text-rose-400');
+
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between bg-slate-900/65 border border-slate-800/80 rounded-xl px-3 py-2';
+                row.innerHTML = `
+                    <span class="text-xs text-slate-200 font-medium truncate">${g.subject || 'Note'}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-bold ${colorClass}">${valFormatted}</span>
+                        <button onclick="deleteGrade(${g.id})" class="text-slate-500 hover:text-rose-400 transition">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+            lucide.createIcons();
+        }
+
+        function addGrade() {
+            const subjectInput = document.getElementById('grade-subject-input');
+            const subject = subjectInput.value.trim() || 'Note';
+            const valInput = document.getElementById('grade-value-input');
+            const val = parseFloat(valInput.value);
+
+            if (isNaN(val) || val < 1 || val > 6) {
+                showToast('Bitte eine gültige Note (1,0 bis 6,0) eingeben.', 'error');
+                return;
+            }
+
+            userData.grades.push({ id: Date.now(), subject, value: val });
+            valInput.value = '';
+            subjectInput.value = '';
+            saveCurrentUserData();
+            renderGrades();
+            showToast(`Note ${val.toFixed(1).replace('.', ',')} eingetragen!`, 'success');
+        }
+
+        function deleteGrade(id) {
+            userData.grades = userData.grades.filter(g => g.id !== id);
+            saveCurrentUserData();
+            renderGrades();
+        }
+
+        // =========================================================================
+        // 4. UI NAVIGATION & EINSTELLUNGEN
+        // =========================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-300',
+                error: 'border-rose-500/40 bg-slate-900/95 text-rose-300',
+                info: 'border-indigo-500/40 bg-slate-900/95 text-indigo-200'
+            };
+            toast.className = `px-4 py-3 rounded-xl border ${colors[type] || colors.info} shadow-xl backdrop-blur-md text-xs font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-500/25');
+                    btn.classList.remove('text-slate-300', 'hover:bg-slate-800/80');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-500/25');
+                    btn.classList.add('text-slate-300', 'hover:bg-slate-800/80');
+                }
+            });
+
+            if (tabId === 'home') renderHomeDashboard();
+            if (tabId === 'chess') renderChessBoard();
+        }
+
+        function openSettingsModal() {
+            const keyInput = document.getElementById('settings-apikey-input');
+            if (keyInput && userData) keyInput.value = userData.customApiKey || '';
+            document.getElementById('settings-modal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        }
+
+        function saveApiKeySetting() {
+            const key = document.getElementById('settings-apikey-input').value.trim();
+            userData.customApiKey = key;
+            saveCurrentUserData();
+            showToast('API-Key in deinem Account gespeichert!', 'success');
+        }
+
+        // =========================================================================
+        // 5. GEMINI API INTEGRATION
+        // =========================================================================
+        async function callGeminiAPI(prompt, systemInstruction = "", jsonSchema = null) {
+            const activeKey = (userData && userData.customApiKey) || DEFAULT_API_KEY;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${activeKey}`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                systemInstruction: systemInstruction ? { parts: [{ text: systemInstruction }] } : undefined
+            };
+
+            if (jsonSchema) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json",
+                    responseSchema: jsonSchema
+                };
+            }
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 || response.status >= 500) {
+                            await new Promise(r => setTimeout(r, delay));
+                            delay *= 2;
+                            continue;
+                        }
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error?.message || `API Fehler (${response.status})`);
+                    }
+
+                    const data = await response.json();
+                    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Leere Antwort von der KI erhalten.");
+                    return text;
+                } catch (err) {
+                    if (attempt === 3) throw err;
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // =========================================================================
+        // 6. KI-TUTOR CHAT LOGIK
+        // =========================================================================
+        function renderChatHistory() {
+            const container = document.getElementById('chat-messages');
+            if (!container || !userData) return;
+            container.innerHTML = '';
+
+            if (userData.chatHistory.length === 0) {
+                appendMessageToUI('ai', `Hallo **${currentSession.displayName}**! 👋 Ich bin dein **SynapseLab Lern-Tutor**.\n\nWelches Fach oder Thema wollen wir heute gemeinsam meistern?`);
+                return;
+            }
+            userData.chatHistory.forEach(msg => appendMessageToUI(msg.role, msg.text));
+        }
+
+        function appendMessageToUI(role, text) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const bubble = document.createElement('div');
+            if (role === 'user') {
+                bubble.className = 'max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-3 bg-indigo-600 text-white text-sm shadow-md';
+                bubble.textContent = text;
+            } else {
+                bubble.className = 'max-w-[90%] sm:max-w-[80%] rounded-2xl rounded-tl-sm px-4 py-3.5 glass-card text-slate-100 text-sm markdown-body shadow-md';
+                bubble.innerHTML = typeof marked !== 'undefined' ? marked.parse(text) : text.replace(/\n/g, '<br>');
+            }
+
+            wrapper.appendChild(bubble);
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function sendQuickPrompt(promptText) {
+            document.getElementById('chat-input').value = promptText;
+            sendChatMessage();
+        }
+
+        async function sendChatMessage() {
+            const inputEl = document.getElementById('chat-input');
+            const text = inputEl.value.trim();
+            if (!text) return;
+
+            const topic = document.getElementById('tutor-topic-input').value.trim();
+            inputEl.value = '';
+
+            userData.chatHistory.push({ role: 'user', text });
+            appendMessageToUI('user', text);
+            saveCurrentUserData();
+
+            const container = document.getElementById('chat-messages');
+            const loaderId = 'loader-' + Date.now();
+            container.insertAdjacentHTML('beforeend', `
+                <div id="${loaderId}" class="flex justify-start">
+                    <div class="rounded-2xl px-4 py-3 glass-card text-xs text-indigo-300 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce"></span>
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style="animation-delay: 0.15s"></span>
+                        <span>SynapseLab denkt nach...</span>
+                    </div>
+                </div>`);
+            container.scrollTop = container.scrollHeight;
+
+            try {
+                const recentContext = userData.chatHistory.slice(-6).map(m => `${m.role === 'user' ? 'Schüler' : 'Tutor'}: ${m.text}`).join('\n');
+                const systemPrompt = `Du bist SynapseLab, ein motivierender, klarer KI-Lerncoach für ${currentSession.displayName} auf Deutsch.
+                ${topic ? `Aktuelles Lernfach/Thema: ${topic}.` : ''}
+                Erkläre verständlich, strukturiert und stelle am Ende oft eine kurze Rückfrage für Active Recall.`;
+
+                const reply = await callGeminiAPI(`Gesprächsverlauf:\n${recentContext}\n\nAntworte auf die letzte Nachricht.`, systemPrompt);
+                document.getElementById(loaderId)?.remove();
+                userData.chatHistory.push({ role: 'ai', text: reply });
+                appendMessageToUI('ai', reply);
+                addXP(10);
+            } catch (err) {
+                document.getElementById(loaderId)?.remove();
+                appendMessageToUI('ai', `⚠️ **Hinweis:** ${err.message}\n*(Falls du die Seite über GitHub geöffnet hast, trage oben rechts unter ⚙️ Einstellungen deinen Gemini API-Key ein.)*`);
+            }
+        }
+
+        function clearChatHistory() {
+            userData.chatHistory = [];
+            saveCurrentUserData();
+            renderChatHistory();
+            showToast('Chatverlauf geleert.', 'info');
+        }
+
+        // =========================================================================
+        // 7. VOICE-COACH LOGIK
+        // =========================================================================
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) return null;
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'de-DE';
+            recognition.interimResults = true;
+            recognition.continuous = false;
+
+            recognition.onstart = () => {
+                runtime.isRecording = true;
+                document.getElementById('voice-orb-btn').classList.add('listening');
+                document.getElementById('voice-orb-label').textContent = 'Höre zu...';
+                document.getElementById('voice-status-text').textContent = 'Sprich jetzt!';
+            };
+
+            recognition.onresult = (event) => {
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                document.getElementById('voice-user-transcript').textContent = transcript;
+                if (event.results[event.results.length - 1].isFinal) {
+                    handleVoiceTurn(transcript);
+                }
+            };
+
+            recognition.onerror = () => stopVoiceUI();
+            recognition.onend = () => stopVoiceUI();
+            return recognition;
+        }
+
+        function stopVoiceUI() {
+            runtime.isRecording = false;
+            document.getElementById('voice-orb-btn').classList.remove('listening');
+            document.getElementById('voice-orb-label').textContent = 'Tippen';
+        }
+
+        function toggleVoiceRecording() {
+            stopSpeaking();
+            if (!runtime.recognition) runtime.recognition = initSpeechRecognition();
+            if (!runtime.recognition) {
+                showToast('Spracheingabe wird von diesem Browser nicht unterstützt – nutze das Textfeld unten.', 'info');
+                return;
+            }
+            if (runtime.isRecording) runtime.recognition.stop();
+            else { try { runtime.recognition.start(); } catch { runtime.recognition.stop(); } }
+        }
+
+        async function handleVoiceTurn(userText) {
+            const text = (userText || '').trim();
+            if (!text) return;
+
+            document.getElementById('voice-fallback-input').value = '';
+            document.getElementById('voice-user-transcript').textContent = text;
+            document.getElementById('voice-status-text').textContent = 'KI-Coach überlegt...';
+
+            const mode = document.getElementById('voice-mode-select').value;
+            const modePrompts = {
+                quiz: 'Du bist ein mündlicher Prüfer. Bewerte die Antwort kurz und stelle die nächste mündliche Frage.',
+                vocab: 'Du bist ein Vokabeltrainer. Frage Vokabeln ab, korrigiere freundlich und gib die nächste Vokabel.',
+                explain: 'Erkläre das Thema mündlich in 3 bis 4 klaren Sätzen.',
+                feynman: 'Der Schüler erklärt dir ein Thema. Lobe was stimmt und frage nach einem Detail.'
+            };
+
+            const systemPrompt = `${modePrompts[mode]} Antworte auf Deutsch in natürlicher gesprochener Sprache (max. 4 Sätze), ohne Sternchen, Rauten oder Emojis.`;
+
+            try {
+                const aiReply = await callGeminiAPI(text, systemPrompt);
+                document.getElementById('voice-ai-response').textContent = aiReply;
+                speakText(aiReply);
+                addXP(15, 'Mündliches Training');
+            } catch (err) {
+                document.getElementById('voice-status-text').textContent = 'Fehler bei der Anfrage.';
+                document.getElementById('voice-ai-response').textContent = err.message;
+            }
+        }
+
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text.replace(/[*#_`]/g, ''));
+            utterance.lang = 'de-DE';
+            const orb = document.getElementById('voice-orb-btn');
+            utterance.onstart = () => {
+                orb.classList.add('speaking');
+                document.getElementById('voice-status-text').textContent = 'KI-Coach spricht...';
+            };
+            utterance.onend = () => {
+                orb.classList.remove('speaking');
+                document.getElementById('voice-status-text').textContent = 'Bereit für deine Antwort';
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function stopSpeaking() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            document.getElementById('voice-orb-btn').classList.remove('speaking');
+            document.getElementById('voice-status-text').textContent = 'Bereit zum Zuhören';
+        }
+
+        // =========================================================================
+        // 8. KARTEIKARTEN & QUIZ
+        // =========================================================================
+        function renderFlashcard() {
+            if (!userData) return;
+            const total = userData.flashcards.length;
+            if (total === 0) {
+                document.getElementById('fc-tag').textContent = 'Leer';
+                document.getElementById('fc-front-text').textContent = 'Noch keine Karteikarten vorhanden.';
+                document.getElementById('fc-back-text').textContent = 'Erstelle links welche per KI!';
+                document.getElementById('fc-counter').textContent = '0 / 0';
+                document.getElementById('fc-progress-bar').style.width = '0%';
+                return;
+            }
+
+            if (runtime.currentCardIndex >= total) runtime.currentCardIndex = 0;
+            const card = userData.flashcards[runtime.currentCardIndex];
+
+            runtime.isCardFlipped = false;
+            document.getElementById('flashcard-inner').classList.remove('rotate-y-180');
+            document.getElementById('fc-tag').textContent = card.tag || 'Lernkarte';
+            document.getElementById('fc-front-text').textContent = card.front;
+            document.getElementById('fc-back-text').textContent = card.back;
+            document.getElementById('fc-counter').textContent = `Karte ${runtime.currentCardIndex + 1} / ${total}`;
+            document.getElementById('fc-progress-bar').style.width = `${((runtime.currentCardIndex + 1) / total) * 100}%`;
+        }
+
+        function flipCard() {
+            if (!userData || userData.flashcards.length === 0) return;
+            runtime.isCardFlipped = !runtime.isCardFlipped;
+            document.getElementById('flashcard-inner').classList.toggle('rotate-y-180', runtime.isCardFlipped);
+        }
+
+        function rateCard(rating) {
+            if (!userData || userData.flashcards.length === 0) return;
+            const currentCard = userData.flashcards[runtime.currentCardIndex];
+
+            if (rating === 'again') {
+                userData.flashcards.splice(runtime.currentCardIndex, 1);
+                userData.flashcards.splice(Math.min(runtime.currentCardIndex + 2, userData.flashcards.length), 0, currentCard);
+                showToast('Karte kommt gleich nochmal dran!', 'info');
+            } else {
+                runtime.currentCardIndex = (runtime.currentCardIndex + 1) % userData.flashcards.length;
+                addXP({ hard: 5, good: 10, easy: 15 }[rating], 'Karteikarte gelernt');
+            }
+            saveCurrentUserData();
+            renderFlashcard();
+        }
+
+        function addManualFlashcard() {
+            const front = document.getElementById('fc-front-input').value.trim();
+            const back = document.getElementById('fc-back-input').value.trim();
+            if (!front || !back) return showToast('Bitte Vorder- und Rückseite ausfüllen.', 'error');
+
+            userData.flashcards.unshift({ id: Date.now(), tag: 'Eigene Karte', front, back });
+            runtime.currentCardIndex = 0;
+            document.getElementById('fc-front-input').value = '';
+            document.getElementById('fc-back-input').value = '';
+            saveCurrentUserData();
+            renderFlashcard();
+            showToast('Karteikarte gespeichert!', 'success');
+        }
+
+        function deleteCurrentCard() {
+            if (!userData || userData.flashcards.length === 0) return;
+            userData.flashcards.splice(runtime.currentCardIndex, 1);
+            saveCurrentUserData();
+            renderFlashcard();
+        }
+
+        async function generateAIFlashcards() {
+            const topic = document.getElementById('fc-ai-topic').value.trim();
+            if (!topic) return showToast('Bitte Thema eingeben.', 'error');
+
+            const btn = document.getElementById('fc-generate-btn');
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>KI erstellt Karten...</span>`;
+            lucide.createIcons();
+
+            const schema = {
+                type: "ARRAY",
+                items: {
+                    type: "OBJECT",
+                    properties: { tag: { type: "STRING" }, front: { type: "STRING" }, back: { type: "STRING" } },
+                    required: ["tag", "front", "back"]
+                }
+            };
+
+            try {
+                const rawJson = await callGeminiAPI(
+                    `Erstelle 5 Lern-Karteikarten auf Deutsch zu:\n\n${topic}`,
+                    "Erstelle prägnante Fragen auf der Vorderseite und klare Antworten auf der Rückseite.",
+                    schema
+                );
+                const newCards = JSON.parse(rawJson);
+                if (Array.isArray(newCards) && newCards.length > 0) {
+                    const formatted = newCards.map((c, idx) => ({ id: Date.now() + idx, ...c }));
+                    userData.flashcards = [...formatted, ...userData.flashcards];
+                    runtime.currentCardIndex = 0;
+                    document.getElementById('fc-ai-topic').value = '';
+                    saveCurrentUserData();
+                    renderFlashcard();
+                    addXP(20, `${formatted.length} KI-Karten erstellt`);
+                }
+            } catch (err) {
+                showToast(`Fehler: ${err.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = orig;
+                lucide.createIcons();
+            }
+        }
+
+        async function processNotes(mode) {
+            const notes = document.getElementById('notes-input').value.trim();
+            if (!notes) return showToast('Bitte Notizen einfügen.', 'error');
+
+            const outContainer = document.getElementById('notes-output-container');
+            const titleEl = document.getElementById('notes-output-title');
+            const scoreBadge = document.getElementById('quiz-score-badge');
+            scoreBadge.classList.add('hidden');
+            outContainer.innerHTML = `<div class="py-12 text-center text-indigo-300 text-xs">KI analysiert deinen Stoff...</div>`;
+
+            try {
+                if (mode === 'summary') {
+                    titleEl.textContent = 'Strukturierte Zusammenfassung';
+                    const summary = await callGeminiAPI(`Fasse diesen Lernstoff übersichtlich auf Deutsch zusammen:\n\n${notes}`, "Nutze klare Überschriften und Stichpunkte.");
+                    outContainer.innerHTML = `<div class="markdown-body leading-relaxed">${marked.parse(summary)}</div>`;
+                    addXP(15, 'Zusammenfassung erstellt');
+                } else {
+                    titleEl.textContent = 'Interaktives Wissens-Quiz';
+                    const quizSchema = {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                question: { type: "STRING" },
+                                options: { type: "ARRAY", items: { type: "STRING" } },
+                                correctIndex: { type: "INTEGER" },
+                                explanation: { type: "STRING" }
+                            },
+                            required: ["question", "options", "correctIndex", "explanation"]
+                        }
+                    };
+                    const rawQuiz = await callGeminiAPI(`Erstelle 4 Multiple-Choice-Fragen auf Deutsch zu:\n\n${notes}`, "Erstelle faire Verständnisfragen mit 4 Optionen.", quizSchema);
+                    renderInteractiveQuiz(JSON.parse(rawQuiz));
+                }
+            } catch (err) {
+                outContainer.innerHTML = `<p class="text-rose-400 text-xs">Fehler: ${err.message}</p>`;
+            }
+        }
+
+        function renderInteractiveQuiz(questions) {
+            const container = document.getElementById('notes-output-container');
+            const scoreBadge = document.getElementById('quiz-score-badge');
+            let score = 0, answered = 0;
+
+            scoreBadge.textContent = `0 / ${questions.length} Richtig`;
+            scoreBadge.classList.remove('hidden');
+            container.innerHTML = '';
+
+            questions.forEach((q, qIdx) => {
+                const qCard = document.createElement('div');
+                qCard.className = 'mb-5 pb-5 border-b border-slate-800/80 last:border-none';
+                qCard.innerHTML = `<p class="font-semibold text-white text-sm mb-3">${qIdx + 1}. ${q.question}</p>`;
+
+                const optionsDiv = document.createElement('div');
+                optionsDiv.className = 'space-y-2';
+                const feedbackEl = document.createElement('p');
+                feedbackEl.className = 'text-xs mt-2.5 hidden p-2.5 rounded-lg bg-slate-900/90 text-slate-300 border border-slate-700';
+                feedbackEl.textContent = `💡 ${q.explanation}`;
+
+                q.options.forEach((opt, optIdx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-900/70 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-200 transition';
+                    btn.textContent = opt;
+                    btn.onclick = () => {
+                        if (qCard.dataset.answered === 'true') return;
+                        qCard.dataset.answered = 'true';
+                        answered++;
+                        optionsDiv.querySelectorAll('button').forEach((b, i) => {
+                            b.disabled = true;
+                            if (i === q.correctIndex) b.classList.add('border-emerald-500', 'bg-emerald-500/20', 'text-emerald-200');
+                            else if (i === optIdx) b.classList.add('border-rose-500', 'bg-rose-500/20', 'text-rose-200');
+                        });
+                        if (optIdx === q.correctIndex) { score++; addXP(10); }
+                        scoreBadge.textContent = `${score} / ${questions.length} Richtig`;
+                        feedbackEl.classList.remove('hidden');
+                        if (answered === questions.length) showToast(`Quiz beendet! ${score}/${questions.length} richtig!`, 'success');
+                    };
+                    optionsDiv.appendChild(btn);
+                });
+
+                qCard.appendChild(optionsDiv);
+                qCard.appendChild(feedbackEl);
+                container.appendChild(qCard);
+            });
+        }
+
+        function downloadHtmlFile() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('index.html wurde heruntergeladen!', 'success');
+        }
+
+        function exportAccountBackup() {
+            if (!userData || !currentSession) return;
+            const payload = {
+                app: 'SynapseLab',
+                exportedAt: new Date().toISOString(),
+                profile: currentSession,
+                data: userData
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `synapselab-${currentSession.username}-backup.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup-Datei heruntergeladen!', 'success');
+        }
+
+        function importAccountBackup(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.data) throw new Error('Ungültige Datei');
+                    userData = { ...createDefaultUserData(), ...parsed.data };
+                    saveCurrentUserData();
+                    renderHomeDashboard();
+                    renderFlashcard();
+                    renderChatHistory();
+                    updateChessStatsUI();
+                    showToast('Account-Daten erfolgreich importiert!', 'success');
+                } catch {
+                    showToast('Fehler beim Importieren der Backup-Datei.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // 9. SCHACH-LABOR (BOTS, ERÖFFNUNGEN & TAKTIK-RÄTSEL)
+        // =========================================================================
+        const PIECE_SVGS = {
+            wK: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0"/></g></svg>`,
+            wQ: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM24.5 7.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/></g></svg>`,
+            wR: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23"/></g></svg>`,
+            wB: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5"/></g></svg>`,
+            wN: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><circle cx="15" cy="15.5" r="1" fill="#0f172a"/></g></svg>`,
+            wP: `<svg viewBox="0 0 45 45" class="chess-piece"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#0f172a" stroke-width="2" stroke-linecap="round"/></svg>`,
+            bK: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0"/></g></svg>`,
+            bQ: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM24.5 7.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM41 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM16 8.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0zM33 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/></g></svg>`,
+            bR: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23"/></g></svg>`,
+            bB: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.35.49-2.32.47-3-.5 1.35-1.46 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><path d="M25 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0z"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5"/></g></svg>`,
+            bN: `<svg viewBox="0 0 45 45" class="chess-piece"><g fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3"/><circle cx="15" cy="15.5" r="1" fill="#f8fafc"/></g></svg>`,
+            bP: `<svg viewBox="0 0 45 45" class="chess-piece"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#1e293b" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"/></svg>`
+        };
+
+        const CHESS_BOTS = {
+            1: { name: 'Anfänger-Bot (400 Elo)', icon: '🌱', depth: 0 },
+            2: { name: 'Club-Spieler (900 Elo)', icon: '🛡️', depth: 1 },
+            3: { name: 'Taktik-Bot (1400 Elo)', icon: '⚡', depth: 2 },
+            4: { name: 'Meister-Bot (1850 Elo)', icon: '🧠', depth: 3 }
+        };
+
+        const CHESS_OPENINGS = [
+            {
+                id: 'italian',
+                name: 'Italienische Partie',
+                eco: 'C50',
+                desc: 'Klassische, aggressive Eröffnung: Weiß kontrolliert das Zentrum, entwickelt den Läufer nach c4 und zielt auf das schwache Feld f7.',
+                moves: [
+                    { san: 'e4', note: 'Besetzt das Zentrum und öffnet Linien für Dame & Läufer.' },
+                    { san: 'e5', note: 'Schwarz antwortet symmetrisch im Zentrum.' },
+                    { san: 'Nf3', note: 'Entwickelt den Springer und greift den Bauern auf e5 an.' },
+                    { san: 'Nc6', note: 'Schwarz deckt seinen Bauern auf e5.' },
+                    { san: 'Bc4', note: 'Der italienische Läufer zielt direkt auf f7!' },
+                    { san: 'Bc5', note: 'Giuoco Piano – beide Seiten bereiten die kurze Rochade vor.' }
+                ]
+            },
+            {
+                id: 'sicilian',
+                name: 'Sizilianische Verteidigung',
+                eco: 'B20',
+                desc: 'Die beliebteste Antwort gegen 1.e4 auf Meisterebene: Schwarz kämpft asymmetrisch vom Flügel aus um das Feld d4.',
+                moves: [
+                    { san: 'e4', note: 'Weiß eröffnet mit dem Königsbauern.' },
+                    { san: 'c5', note: 'Sizilianisch: verhindert d4 ohne Abtausch.' },
+                    { san: 'Nf3', note: 'Weiß bereitet den Vorstoß d4 vor.' },
+                    { san: 'd6', note: 'Kontrolliert e5 und öffnet den weißfeldrigen Läufer.' },
+                    { san: 'd4', note: 'Offener Sizilianer – Weiß öffnet das Zentrum.' },
+                    { san: 'cxd4', note: 'Schwarz tauscht den Flügelbauern gegen den Zentrums-Bauern.' }
+                ]
+            },
+            {
+                id: 'queens_gambit',
+                name: 'Damengambit',
+                eco: 'D06',
+                desc: 'Positionelles Meisterwerk: Weiß bietet scheinbar den c4-Bauern an, um die volle Kontrolle über das Zentrum zu erlangen.',
+                moves: [
+                    { san: 'd4', note: 'Besetzt das Zentrum mit dem Damenbauern.' },
+                    { san: 'd5', note: 'Schwarz verhindert 2.e4.' },
+                    { san: 'c4', note: 'Das Damengambit! Greift den schwarzen Stützpunkt d5 an.' },
+                    { san: 'e6', note: 'Abgelehntes Damengambit – Schwarz deckt d5 solide.' },
+                    { san: 'Nc3', note: 'Erhöht den Druck auf d5.' },
+                    { san: 'Nf6', note: 'Entwickelt den Springer und schützt das Zentrum.' }
+                ]
+            },
+            {
+                id: 'ruy_lopez',
+                name: 'Spanische Partie (Ruy Lopez)',
+                eco: 'C60',
+                desc: 'Eine der tiefgründigsten Eröffnungen überhaupt: Der Läufer auf b5 übt langfristigen Druck auf den Verteidiger von e5 aus.',
+                moves: [
+                    { san: 'e4', note: 'Zentrumskontrolle.' },
+                    { san: 'e5', note: 'Symmetrische Antwort.' },
+                    { san: 'Nf3', note: 'Angriff auf e5.' },
+                    { san: 'Nc6', note: 'Deckung von e5.' },
+                    { san: 'Bb5', note: 'Spanischer Läufer – setzt den Springer c6 unter Druck.' },
+                    { san: 'a6', note: 'Morphy-Verteidigung: fragt den Läufer sofort nach seinen Absichten.' }
+                ]
+            },
+            {
+                id: 'london',
+                name: 'London System',
+                eco: 'D02',
+                desc: 'Extrem solides, leicht zu lernendes System für Weiß mit einer stabilen Bauernpyramide (d4-e3-c3) und Läufer auf f4.',
+                moves: [
+                    { san: 'd4', note: 'Start mit dem Damenbauern.' },
+                    { san: 'd5', note: 'Schwarz antwortet im Zentrum.' },
+                    { san: 'Bf4', note: 'Der typische London-Läufer entwickelt sich vor e3.' },
+                    { san: 'Nf6', note: 'Entwickelt den Springer.' },
+                    { san: 'e3', note: 'Bildet die stabile Bauernkette.' },
+                    { san: 'c5', note: 'Schwarz greift das Zentrum an.' }
+                ]
+            }
+        ];
+
+        const CHESS_TACTICS = [
+            {
+                id: 'fork_1',
+                theme: 'Gabel (Fork)',
+                title: 'Königliche Springergabel',
+                fen: 'r3k3/8/8/8/3N4/8/8/4K3 w - - 0 1',
+                solution: ['Nc6'],
+                prompt: 'Weiß am Zug: Springe auf ein Feld, von dem aus dein Springer König und Turm gleichzeitig angreift!',
+                hint: 'Schau dir das Feld c6 genau an – welche Felder bedroht der Springer von dort?',
+                explanation: '1. Sc6+! gibt Schach und greift gleichzeitig den Turm auf a8 an (Gabel).'
+            },
+            {
+                id: 'backrank_1',
+                theme: 'Grundreihenmatt',
+                title: 'Eingesperrter König',
+                fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+                solution: ['Rd8#'],
+                prompt: 'Weiß am Zug: Der schwarze König ist hinter seinen eigenen Bauern eingesperrt. Setze Matt in 1!',
+                hint: 'Ziehe deinen Turm bis ganz nach oben auf die 8. Reihe.',
+                explanation: '1. Td8#! ist Schachmatt, weil die Bauern auf f7, g7 und h7 dem König die Flucht versperren.'
+            },
+            {
+                id: 'pin_1',
+                theme: 'Fesselung (Pin)',
+                title: 'Tödliche Diagonale',
+                fen: '4k3/3n4/8/8/8/8/5B2/4K3 w - - 0 1',
+                solution: ['Bb6'],
+                prompt: 'Weiß am Zug: Fessle den schwarzen Springer an seinen eigenen König!',
+                hint: 'Nutze deinen Läufer auf der Diagonale a7–g1.',
+                explanation: '1. Lb6! fesselt den Springer auf d7 – er darf nicht wegziehen, weil sonst der König auf e8 im Schach stünde.'
+            },
+            {
+                id: 'skewer_1',
+                theme: 'Spieß (Skewer)',
+                title: 'Durchschlag auf der Linie',
+                fen: '4k3/8/8/4q3/8/8/8/4R1K1 w - - 0 1',
+                solution: ['Rxe5+'],
+                prompt: 'Weiß am Zug: Nutze die offene e-Linie aus!',
+                hint: 'Die schwarze Dame steht ungedeckt vor ihrem eigenen König.',
+                explanation: '1. Txe5+! schlägt die ungedeckte Dame mit Schach.'
+            },
+            {
+                id: 'mate_in_1_queen',
+                theme: 'Matt in 1',
+                title: 'Schäfermatt-Motiv auf f7',
+                fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1',
+                solution: ['Qxf7#'],
+                prompt: 'Weiß am Zug: Dame und Läufer zielen gemeinsam auf f7. Beende die Partie!',
+                hint: 'Der Bauer auf f7 wird nur vom schwarzen König gedeckt, aber dein Läufer auf c4 deckt deine Dame.',
+                explanation: '1. Dxf7#! ist Schachmatt – der König kann die Dame nicht schlagen, da der Läufer auf c4 sie schützt.'
+            },
+            {
+                id: 'pawn_fork',
+                theme: 'Bauerngabel',
+                title: 'Kleiner Bauer, große Wirkung',
+                fen: '4k3/8/2n1b3/8/3P4/8/8/4K3 w - - 0 1',
+                solution: ['d5'],
+                prompt: 'Weiß am Zug: Greife beide Leichtfiguren von Schwarz mit einem einzigen Bauernzug an!',
+                hint: 'Ziehe den Bauern auf d4 ein Feld nach vorne.',
+                explanation: '1. d5! greift gleichzeitig den Springer auf c6 und den Läufer auf e6 an.'
+            }
+        ];
+
+        const chessState = {
+            mode: 'bot',        // 'bot' | 'openings' | 'tactics'
+            game: null,
+            selectedSquare: null,
+            legalMoves: [],
+            lastMove: null,
+            hintSquares: [],
+            orientation: 'w',
+            playerColor: 'w',
+            botLevel: 1,
+            botThinking: false,
+            openingIndex: 0,
+            openingStep: 0,
+            tacticIndex: 0
+        };
+
+        function initChessLab() {
+            if (typeof Chess === 'undefined') return;
+            chessState.game = new Chess();
+            updateChessStatsUI();
+            renderOpeningsList();
+            switchChessMode('bot');
+        }
+
+        function updateChessStatsUI() {
+            if (!userData || !userData.chessStats) return;
+            const badge = document.getElementById('chess-stats-badge');
+            if (badge) {
+                const pCount = userData.chessStats.puzzlesSolved.length;
+                const wCount = userData.chessStats.botWins;
+                badge.textContent = `${pCount} Rätsel • ${wCount} Bot-Siege`;
+            }
+        }
+
+        function switchChessMode(mode) {
+            chessState.mode = mode;
+            chessState.selectedSquare = null;
+            chessState.legalMoves = [];
+            chessState.hintSquares = [];
+            document.getElementById('chess-coach-box')?.classList.add('hidden');
+
+            ['bot', 'openings', 'tactics'].forEach(m => {
+                document.getElementById(`chess-panel-${m}`)?.classList.toggle('hidden', m !== mode);
+                const btn = document.getElementById(`chess-mode-btn-${m}`);
+                if (btn) {
+                    if (m === mode) {
+                        btn.classList.add('bg-amber-500', 'text-slate-950', 'shadow');
+                        btn.classList.remove('text-slate-300', 'hover:text-white');
+                    } else {
+                        btn.classList.remove('bg-amber-500', 'text-slate-950', 'shadow');
+                        btn.classList.add('text-slate-300', 'hover:text-white');
+                    }
+                }
+            });
+
+            if (mode === 'bot') {
+                startNewBotGame();
+            } else if (mode === 'openings') {
+                loadChessOpening(chessState.openingIndex);
+            } else if (mode === 'tactics') {
+                loadChessTactic(chessState.tacticIndex);
+            }
+        }
+
+        function resetCurrentChessMode() {
+            switchChessMode(chessState.mode);
+        }
+
+        function flipChessBoard() {
+            chessState.orientation = chessState.orientation === 'w' ? 'b' : 'w';
+            renderChessBoard();
+        }
+
+        // --- BOT-ARENA ---
+        function selectChessBot(level) {
+            chessState.botLevel = level;
+            document.querySelectorAll('.bot-card-btn').forEach(btn => {
+                const isSelected = parseInt(btn.dataset.bot) === level;
+                btn.classList.toggle('border-amber-400', isSelected);
+                btn.classList.toggle('bg-amber-500/15', isSelected);
+                btn.classList.toggle('border-slate-700/80', !isSelected);
+                btn.classList.toggle('bg-slate-900/60', !isSelected);
+            });
+            startNewBotGame();
+        }
+
+        function setPlayerChessColor(color) {
+            chessState.playerColor = color;
+            chessState.orientation = color;
+            document.getElementById('color-btn-w').className = color === 'w'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300';
+            document.getElementById('color-btn-b').className = color === 'b'
+                ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 border border-slate-500 text-white'
+                : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300';
+            startNewBotGame();
+        }
+
+        function startNewBotGame() {
+            chessState.game = new Chess();
+            chessState.selectedSquare = null;
+            chessState.legalMoves = [];
+            chessState.lastMove = null;
+            chessState.hintSquares = [];
+            chessState.botThinking = false;
+            document.getElementById('chess-coach-box')?.classList.add('hidden');
+
+            const bot = CHESS_BOTS[chessState.botLevel];
+            document.getElementById('chess-top-avatar').textContent = bot.icon;
+            document.getElementById('chess-top-name').textContent = bot.name;
+            document.getElementById('chess-bottom-avatar').textContent = currentSession?.avatar || '🚀';
+            document.getElementById('chess-bottom-name').textContent = `${currentSession?.displayName || 'Du'} (${chessState.playerColor === 'w' ? 'Weiß' : 'Schwarz'})`;
+
+            updateBotGameUI();
+            renderChessBoard();
+
+            if (chessState.playerColor === 'b') {
+                setTimeout(makeBotMove, 450);
+            }
+        }
+
+        function undoChessMove() {
+            if (chessState.mode !== 'bot' || chessState.botThinking) return;
+            chessState.game.undo();
+            chessState.game.undo();
+            chessState.selectedSquare = null;
+            chessState.legalMoves = [];
+            chessState.lastMove = null;
+            chessState.hintSquares = [];
+            updateBotGameUI();
+            renderChessBoard();
+        }
+
+        function updateBotGameUI() {
+            const g = chessState.game;
+            const historyEl = document.getElementById('chess-move-history');
+            const statusEl = document.getElementById('chess-game-status-text');
+            const turnEl = document.getElementById('chess-turn-indicator');
+
+            const hist = g.history();
+            if (hist.length === 0) {
+                historyEl.textContent = 'Noch keine Züge gespielt. Klicke auf eine Figur auf dem Brett!';
+            } else {
+                let formatted = '';
+                for (let i = 0; i < hist.length; i += 2) {
+                    formatted += `${Math.floor(i / 2) + 1}. ${hist[i]} ${hist[i + 1] || ''}   `;
+                }
+                historyEl.textContent = formatted.trim();
+                historyEl.scrollTop = historyEl.scrollHeight;
+            }
+
+            if (g.in_checkmate()) {
+                const playerWon = g.turn() !== chessState.playerColor;
+                statusEl.textContent = playerWon ? '🏆 Schachmatt – Du hast gewonnen!' : '💀 Schachmatt – Bot gewinnt';
+                turnEl.textContent = 'Partie beendet';
+                if (playerWon && userData) {
+                    userData.chessStats.botWins++;
+                    updateChessStatsUI();
+                    addXP(25, `Sieg gegen ${CHESS_BOTS[chessState.botLevel].name}`);
+                }
+            } else if (g.in_draw() || g.in_stalemate()) {
+                statusEl.textContent = '🤝 Unentschieden (Patt / Remis)';
+                turnEl.textContent = 'Remis';
+            } else {
+                const isPlayerTurn = g.turn() === chessState.playerColor;
+                statusEl.textContent = g.in_check() ? '⚠️ Schach!' : 'Partie läuft';
+                turnEl.textContent = isPlayerTurn ? 'Du bist am Zug' : 'Bot denkt nach...';
+            }
+        }
+
+        // Einfache, schnelle Minimax-KI mit Figuren- und Positionsbewertung
+        const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        const CENTER_BONUS = [
+            0, 0, 0, 0, 0, 0, 0, 0,
+            5, 10, 10, -20, -20, 10, 10, 5,
+            5, -5, -10, 0, 0, -10, -5, 5,
+            0, 0, 0, 20, 20, 0, 0, 0,
+            5, 5, 10, 25, 25, 10, 5, 5,
+            10, 10, 20, 30, 30, 20, 10, 10,
+            50, 50, 50, 50, 50, 50, 50, 50,
+            0, 0, 0, 0, 0, 0, 0, 0
+        ];
+
+        function evaluateBoardPosition(game) {
+            if (game.in_checkmate()) return game.turn() === 'w' ? -99999 : 99999;
+            if (game.in_draw()) return 0;
+
+            const board = game.board();
+            let total = 0;
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const p = board[r][c];
+                    if (!p) continue;
+                    const idx = p.color === 'w' ? r * 8 + c : (7 - r) * 8 + c;
+                    const val = PIECE_VALUES[p.type] + (p.type === 'p' || p.type === 'n' ? CENTER_BONUS[idx] : 0);
+                    total += p.color === 'w' ? val : -val;
+                }
+            }
+            return total;
+        }
+
+        function minimax(game, depth, alpha, beta, isMaximizing) {
+            if (depth === 0 || game.game_over()) {
+                return evaluateBoardPosition(game);
+            }
+            const moves = game.moves({ verbose: true });
+            // Schlagzüge zuerst für besseres Alpha-Beta-Pruning
+            moves.sort((a, b) => (b.captured ? 1 : 0) - (a.captured ? 1 : 0));
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (const m of moves) {
+                    game.move(m);
+                    const ev = minimax(game, depth - 1, alpha, beta, false);
+                    game.undo();
+                    maxEval = Math.max(maxEval, ev);
+                    alpha = Math.max(alpha, ev);
+                    if (beta <= alpha) break;
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (const m of moves) {
+                    game.move(m);
+                    const ev = minimax(game, depth - 1, alpha, beta, true);
+                    game.undo();
+                    minEval = Math.min(minEval, ev);
+                    beta = Math.min(beta, ev);
+                    if (beta <= alpha) break;
+                }
+                return minEval;
+            }
+        }
+
+        function getBestChessMove(game, depth) {
+            const moves = game.moves({ verbose: true });
+            if (moves.length === 0) return null;
+            if (depth === 0) {
+                return moves[Math.floor(Math.random() * moves.length)];
+            }
+
+            const isMax = game.turn() === 'w';
+            let bestMove = moves[0];
+            let bestVal = isMax ? -Infinity : Infinity;
+
+            // Leicht mischen für Abwechslung bei gleichwertigen Zügen
+            moves.sort(() => Math.random() - 0.5);
+
+            for (const m of moves) {
+                game.move(m);
+                const val = minimax(game, depth - 1, -Infinity, Infinity, !isMax);
+                game.undo();
+                if (isMax ? val > bestVal : val < bestVal) {
+                    bestVal = val;
+                    bestMove = m;
+                }
+            }
+            return bestMove;
+        }
+
+        function makeBotMove() {
+            const g = chessState.game;
+            if (g.game_over()) return;
+            chessState.botThinking = true;
+
+            const depth = CHESS_BOTS[chessState.botLevel].depth;
+            const move = getBestChessMove(g, depth);
+            if (move) {
+                const executed = g.move({ from: move.from, to: move.to, promotion: 'q' });
+                chessState.lastMove = { from: executed.from, to: executed.to };
+            }
+            chessState.botThinking = false;
+            updateBotGameUI();
+            renderChessBoard();
+        }
+
+        function requestChessCoachHint() {
+            const g = chessState.game;
+            if (g.game_over()) return;
+            const best = getBestChessMove(g, 2);
+            if (!best) return;
+
+            chessState.hintSquares = [best.from, best.to];
+            renderChessBoard();
+
+            const box = document.getElementById('chess-coach-box');
+            const textEl = document.getElementById('chess-coach-text');
+            let reason = 'entwickelt deine Figuren aktiv und verbessert deine Stellung.';
+            if (best.captured) reason = 'gewinnt Material durch einen starken Schlagzug!';
+            else if (best.san.includes('+')) reason = 'setzt den gegnerischen König unter Druck (Schach)!';
+            else if (best.san === 'O-O' || best.san === 'O-O-O') reason = 'bringt deinen König per Rochade in Sicherheit.';
+
+            textEl.textContent = `Starker Zug: ${best.san} (${best.from} → ${best.to}) – dieser Zug ${reason}`;
+            box.classList.remove('hidden');
+        }
+
+        // --- ERÖFFNUNGS-TRAINER ---
+        function renderOpeningsList() {
+            const listEl = document.getElementById('openings-list');
+            if (!listEl) return;
+            listEl.innerHTML = '';
+
+            CHESS_OPENINGS.forEach((op, idx) => {
+                const mastered = userData?.chessStats?.openingsMastered?.includes(op.id);
+                const btn = document.createElement('button');
+                btn.className = `text-left p-3 rounded-xl border transition ${idx === chessState.openingIndex ? 'border-cyan-400 bg-cyan-500/15' : 'border-slate-800 bg-slate-900/70 hover:border-slate-600'}`;
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between mb-0.5">
+                        <span class="font-bold text-xs text-white">${op.name}</span>
+                        <span class="text-[10px] font-mono ${mastered ? 'text-emerald-400' : 'text-slate-500'}">${mastered ? '✅ Gelernt' : op.eco}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400">${op.moves.map(m => m.san).join(' ')}</span>
+                `;
+                btn.onclick = () => loadChessOpening(idx);
+                listEl.appendChild(btn);
+            });
+        }
+
+        function loadChessOpening(idx) {
+            chessState.openingIndex = idx;
+            chessState.openingStep = 0;
+            chessState.game = new Chess();
+            chessState.selectedSquare = null;
+            chessState.legalMoves = [];
+            chessState.lastMove = null;
+            chessState.hintSquares = [];
+            chessState.orientation = 'w';
+
+            const op = CHESS_OPENINGS[idx];
+            document.getElementById('chess-top-avatar').textContent = '📖';
+            document.getElementById('chess-top-name').textContent = `Eröffnung: ${op.name}`;
+            document.getElementById('chess-bottom-avatar').textContent = currentSession?.avatar || '🚀';
+            document.getElementById('chess-bottom-name').textContent = currentSession?.displayName || 'Du';
+
+            document.getElementById('opening-active-title').textContent = `${op.name} (${op.eco})`;
+            document.getElementById('opening-active-desc').textContent = op.desc;
+            document.getElementById('opening-feedback-msg').textContent = `Spiele den ersten Zug (${op.moves[0].san}) auf dem Brett!`;
+
+            renderOpeningsList();
+            updateOpeningUI();
+            renderChessBoard();
+        }
+
+        function updateOpeningUI() {
+            const op = CHESS_OPENINGS[chessState.openingIndex];
+            document.getElementById('opening-step-badge').textContent = `Zug ${Math.min(chessState.openingStep + 1, op.moves.length)} / ${op.moves.length}`;
+            document.getElementById('chess-turn-indicator').textContent = chessState.openingStep >= op.moves.length ? 'Abgeschlossen!' : `Gesucht: ${op.moves[chessState.openingStep].san}`;
+
+            const chipsEl = document.getElementById('opening-moves-chips');
+            chipsEl.innerHTML = op.moves.map((m, i) => {
+                const done = i < chessState.openingStep;
+                const current = i === chessState.openingStep;
+                return `<span class="px-2.5 py-1 rounded-lg text-xs font-mono ${done ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : (current ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-400' : 'bg-slate-900 text-slate-500 border border-slate-800')}">${i + 1}. ${m.san}</span>`;
+            }).join('');
+        }
+
+        function showOpeningNextMoveHint() {
+            const op = CHESS_OPENINGS[chessState.openingIndex];
+            if (chessState.openingStep >= op.moves.length) return;
+            const targetSan = op.moves[chessState.openingStep].san;
+            const legal = chessState.game.moves({ verbose: true });
+            const match = legal.find(m => m.san === targetSan);
+            if (match) {
+                chessState.hintSquares = [match.from, match.to];
+                renderChessBoard();
+                document.getElementById('opening-feedback-msg').textContent = `Tipp: Ziehe ${match.from} → ${match.to} (${targetSan})`;
+            }
+        }
+
+        // --- TAKTIK-RÄTSEL ---
+        function loadChessTactic(idx) {
+            chessState.tacticIndex = idx % CHESS_TACTICS.length;
+            const tac = CHESS_TACTICS[chessState.tacticIndex];
+            chessState.game = new Chess(tac.fen);
+            chessState.selectedSquare = null;
+            chessState.legalMoves = [];
+            chessState.lastMove = null;
+            chessState.hintSquares = [];
+            chessState.orientation = chessState.game.turn();
+
+            document.getElementById('chess-top-avatar').textContent = '⚡';
+            document.getElementById('chess-top-name').textContent = `Taktik: ${tac.theme}`;
+            document.getElementById('chess-bottom-avatar').textContent = currentSession?.avatar || '🚀';
+            document.getElementById('chess-bottom-name').textContent = currentSession?.displayName || 'Du';
+            document.getElementById('chess-turn-indicator').textContent = 'Finde den besten Zug!';
+
+            document.getElementById('tactic-theme-badge').textContent = `⚡ Motiv: ${tac.theme}`;
+            document.getElementById('tactic-counter-badge').textContent = `Rätsel ${chessState.tacticIndex + 1} / ${CHESS_TACTICS.length}`;
+            document.getElementById('tactic-title').textContent = tac.title;
+            document.getElementById('tactic-prompt').textContent = tac.prompt;
+            document.getElementById('tactic-feedback-box').classList.add('hidden');
+
+            renderChessBoard();
+        }
+
+        function showTacticHint() {
+            const tac = CHESS_TACTICS[chessState.tacticIndex];
+            const fb = document.getElementById('tactic-feedback-box');
+            fb.className = 'p-3.5 rounded-xl mb-4 text-xs leading-relaxed bg-amber-500/15 border border-amber-500/35 text-amber-200';
+            fb.textContent = `💡 Tipp: ${tac.hint}`;
+            fb.classList.remove('hidden');
+        }
+
+        function nextChessTactic() {
+            loadChessTactic(chessState.tacticIndex + 1);
+        }
+
+        // --- SCHACHBRETT INTERAKTION & RENDERING ---
+        function handleChessSquareClick(sq) {
+            const g = chessState.game;
+            if (!g || g.game_over()) return;
+            if (chessState.mode === 'bot' && (chessState.botThinking || g.turn() !== chessState.playerColor)) return;
+
+            // Falls bereits eine Figur ausgewählt ist und auf ein Zielfeld geklickt wurde:
+            if (chessState.selectedSquare) {
+                const candidateMove = chessState.legalMoves.find(m => m.to === sq);
+                if (candidateMove) {
+                    executeUserChessMove(chessState.selectedSquare, sq);
+                    return;
+                }
+            }
+
+            // Eigene Figur auswählen
+            const piece = g.get(sq);
+            if (piece && piece.color === g.turn()) {
+                chessState.selectedSquare = sq;
+                chessState.legalMoves = g.moves({ square: sq, verbose: true });
+            } else {
+                chessState.selectedSquare = null;
+                chessState.legalMoves = [];
+            }
+            renderChessBoard();
+        }
+
+        function executeUserChessMove(from, to) {
+            const g = chessState.game;
+
+            if (chessState.mode === 'bot') {
+                const move = g.move({ from, to, promotion: 'q' });
+                if (!move) return;
+                chessState.selectedSquare = null;
+                chessState.legalMoves = [];
+                chessState.hintSquares = [];
+                chessState.lastMove = { from: move.from, to: move.to };
+                document.getElementById('chess-coach-box')?.classList.add('hidden');
+                updateBotGameUI();
+                renderChessBoard();
+
+                if (!g.game_over()) {
+                    setTimeout(makeBotMove, 400);
+                }
+            } else if (chessState.mode === 'openings') {
+                const op = CHESS_OPENINGS[chessState.openingIndex];
+                if (chessState.openingStep >= op.moves.length) return;
+                const expectedSan = op.moves[chessState.openingStep].san;
+
+                const testMove = g.move({ from, to, promotion: 'q' });
+                if (!testMove) return;
+
+                if (testMove.san === expectedSan) {
+                    chessState.selectedSquare = null;
+                    chessState.legalMoves = [];
+                    chessState.hintSquares = [];
+                    chessState.lastMove = { from: testMove.from, to: testMove.to };
+                    const stepInfo = op.moves[chessState.openingStep];
+                    chessState.openingStep++;
+                    updateOpeningUI();
+                    renderChessBoard();
+
+                    if (chessState.openingStep >= op.moves.length) {
+                        document.getElementById('opening-feedback-msg').textContent = `🎉 Perfekt! Du hast die ${op.name} komplett gemeistert!`;
+                        if (userData && !userData.chessStats.openingsMastered.includes(op.id)) {
+                            userData.chessStats.openingsMastered.push(op.id);
+                            renderOpeningsList();
+                            addXP(20, `Eröffnung gelernt: ${op.name}`);
+                        }
+                    } else {
+                        document.getElementById('opening-feedback-msg').textContent = `✅ ${stepInfo.san}: ${stepInfo.note}`;
+                    }
+                } else {
+                    g.undo();
+                    chessState.selectedSquare = null;
+                    chessState.legalMoves = [];
+                    renderChessBoard();
+                    document.getElementById('opening-feedback-msg').textContent = `❌ Nicht ganz – für diese Eröffnung wird hier ${expectedSan} gespielt.`;
+                }
+            } else if (chessState.mode === 'tactics') {
+                const tac = CHESS_TACTICS[chessState.tacticIndex];
+                const expectedSan = tac.solution[0];
+                const testMove = g.move({ from, to, promotion: 'q' });
+                if (!testMove) return;
+
+                const fb = document.getElementById('tactic-feedback-box');
+                if (testMove.san === expectedSan) {
+                    chessState.selectedSquare = null;
+                    chessState.legalMoves = [];
+                    chessState.hintSquares = [];
+                    chessState.lastMove = { from: testMove.from, to: testMove.to };
+                    renderChessBoard();
+
+                    fb.className = 'p-3.5 rounded-xl mb-4 text-xs leading-relaxed bg-emerald-500/20 border border-emerald-500/40 text-emerald-200';
+                    fb.textContent = `🎉 Richtig gelöst! ${tac.explanation}`;
+                    fb.classList.remove('hidden');
+
+                    if (userData && !userData.chessStats.puzzlesSolved.includes(tac.id)) {
+                        userData.chessStats.puzzlesSolved.push(tac.id);
+                        updateChessStatsUI();
+                        addXP(15, `Taktik-Rätsel gelöst (${tac.theme})`);
+                    }
+                } else {
+                    g.undo();
+                    chessState.selectedSquare = null;
+                    chessState.legalMoves = [];
+                    renderChessBoard();
+
+                    fb.className = 'p-3.5 rounded-xl mb-4 text-xs leading-relaxed bg-rose-500/15 border border-rose-500/35 text-rose-200';
+                    fb.textContent = `❌ ${testMove.san} ist noch nicht der beste Zug. Probiere es nochmal oder nutze den Tipp!`;
+                    fb.classList.remove('hidden');
+                }
+            }
+        }
+
+        function renderChessBoard() {
+            const boardEl = document.getElementById('chess-board');
+            if (!boardEl || !chessState.game) return;
+
+            const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+            if (chessState.orientation === 'b') {
+                files.reverse();
+                ranks.reverse();
+            }
+
+            const legalTargetSet = new Set(chessState.legalMoves.map(m => m.to));
+            const captureTargetSet = new Set(chessState.legalMoves.filter(m => m.captured).map(m => m.to));
+            const inCheck = chessState.game.in_check();
+            const turnColor = chessState.game.turn();
+
+            boardEl.innerHTML = '';
+
+            ranks.forEach((rank, rIdx) => {
+                files.forEach((file, fIdx) => {
+                    const sq = file + rank;
+                    const fileCode = file.charCodeAt(0) - 97;
+                    const rankNum = parseInt(rank);
+                    const isLight = (fileCode + rankNum) % 2 === 1;
+
+                    const piece = chessState.game.get(sq);
+                    const sqDiv = document.createElement('div');
+                    sqDiv.className = `chess-square ${isLight ? 'light' : 'dark'}`;
+
+                    if (chessState.selectedSquare === sq) sqDiv.classList.add('selected');
+                    if (chessState.lastMove && (chessState.lastMove.from === sq || chessState.lastMove.to === sq)) {
+                        sqDiv.classList.add('last-move');
+                    }
+                    if (chessState.hintSquares.includes(sq)) sqDiv.classList.add('hint-sq');
+                    if (inCheck && piece && piece.type === 'k' && piece.color === turnColor) {
+                        sqDiv.classList.add('in-check');
+                    }
+
+                    // Koordinaten-Beschriftung am Rand
+                    if (fIdx === 0) {
+                        const rLabel = document.createElement('span');
+                        rLabel.className = `absolute top-0.5 left-1 text-[9px] font-mono font-bold ${isLight ? 'text-slate-600' : 'text-slate-300'}`;
+                        rLabel.textContent = rank;
+                        sqDiv.appendChild(rLabel);
+                    }
+                    if (rIdx === 7) {
+                        const fLabel = document.createElement('span');
+                        fLabel.className = `absolute bottom-0.5 right-1 text-[9px] font-mono font-bold ${isLight ? 'text-slate-600' : 'text-slate-300'}`;
+                        fLabel.textContent = file;
+                        sqDiv.appendChild(fLabel);
+                    }
+
+                    // Figur zeichnen
+                    if (piece) {
+                        const key = piece.color + piece.type.toUpperCase();
+                        sqDiv.insertAdjacentHTML('beforeend', PIECE_SVGS[key] || '');
+                    }
+
+                    // Legale Zug-Markierung
+                    if (legalTargetSet.has(sq)) {
+                        const marker = document.createElement('div');
+                        marker.className = captureTargetSet.has(sq) ? 'legal-capture-ring' : 'legal-dot';
+                        sqDiv.appendChild(marker);
+                    }
+
+                    sqDiv.onclick = () => handleChessSquareClick(sq);
+                    boardEl.appendChild(sqDiv);
+                });
+            });
+        }
+
+        // =========================================================================
+        // INITIALISIERUNG BEIM LADEN
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            // Prüfen ob bereits ein Account eingeloggt ist
+            const savedUserSession = localStorage.getItem(SESSION_KEY);
+            if (savedUserSession) {
+                try {
+                    const parsed = JSON.parse(savedUserSession);
+                    const accounts = getAllAccounts();
+                    if (parsed.type === 'user' && accounts[parsed.username]) {
+                        startUserSession(accounts[parsed.username]);
+                        return;
+                    }
+                } catch {}
+            }
+
+            // Ansonsten Startbildschirm mit Anmelden / Registrieren / Gast anzeigen
+            initAuthGate();
+        });
+    </script>
+</body>
+</html>
